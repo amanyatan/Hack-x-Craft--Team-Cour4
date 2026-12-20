@@ -1,3 +1,7 @@
 node_modules
 .next
 .env*
+_ref
+.env
+.env.local
+!.env.example
