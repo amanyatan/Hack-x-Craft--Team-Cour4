@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Mic, MicOff, PhoneOff } from "lucide-react";
+import { Mic, MicOff, PhoneOff, Phone, Navigation } from "lucide-react";
 import { getToken } from "@/lib/api";
 import { useRequireAuth } from "@/components/AuthProvider";
 
@@ -18,6 +18,8 @@ export default function AskAI() {
   const [lines, setLines] = useState([]);
   const [err, setErr] = useState("");
   const [level, setLevel] = useState(0);
+  const [found, setFound] = useState(null); // latest nearby-doctors result from the agent
+  const [sel, setSel] = useState(null);
   const r = useRef({}); // ws, mic ctx, play ctx, stream, nextTime, sources
   const mutedRef = useRef(false);
   const endRef = useRef(null);
@@ -38,8 +40,13 @@ export default function AskAI() {
   };
   const flush = () => { r.current.srcs?.forEach((s) => { try { s.stop(); } catch {} }); r.current.srcs?.clear(); r.current.next = 0; };
 
+  // Optional: share GPS so "near me" works. Denied or unavailable is fine, the agent will ask for a city instead.
+  const sendLocation = (ws) => navigator.geolocation?.getCurrentPosition(
+    (p) => ws.readyState === 1 && ws.send(JSON.stringify({ type: "location", lat: p.coords.latitude, lng: p.coords.longitude })),
+    () => {}, { timeout: 8000, maximumAge: 300000 });
+
   const start = async () => {
-    setErr(""); setLines([]); setState("connecting");
+    setErr(""); setLines([]); setFound(null); setSel(null); setState("connecting");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
       const mic = new AudioContext({ sampleRate: 16000 });
@@ -62,7 +69,8 @@ export default function AskAI() {
       };
       ws.onmessage = (ev) => {
         const m = JSON.parse(ev.data);
-        if (m.type === "ready") setState("live");
+        if (m.type === "ready") { setState("live"); sendLocation(ws); }
+        else if (m.type === "places") { setFound(m); setSel(m.places[0] || null); }
         else if (m.type === "audio") play(m.data);
         else if (m.type === "interrupted") flush();
         else if (m.type === "user_text") addText("You", m.text);
@@ -103,6 +111,24 @@ export default function AskAI() {
     </div>
     {lines.length > 0 && <div className="card mt"><h3>Conversation</h3><div className="transcript">
       {lines.map((l, i) => <div key={i} className={`msg ${l.who === "You" ? "user" : "assistant"}`}><small style={{ opacity: 0.7 }}>{l.who}</small><br />{l.text}</div>)}<div ref={endRef} /></div></div>}
+    {found && <div className="card mt"><h3>Care near {found.searched_near}{found.specialty ? ` · ${found.specialty}` : ""}</h3>
+      <p className="small muted">Source: {found.source}. Listings can be incomplete or outdated — call to confirm.</p>
+      <div className="grid g2">
+        <div className="grid" style={{ alignContent: "start" }}>{found.places.map((p) => (
+          <div key={p.name + p.lat} className="card" style={sel === p ? { borderColor: "var(--pri)" } : undefined} onClick={() => setSel(p)}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: ".5rem" }}><b>{p.name}</b><span className="small muted">{p.distance_km} km</span></div>
+            <div><span className="pill">{p.kind}</span>{p.rating && <span className="pill">⭐ {p.rating}</span>}</div>
+            {p.specialty && <p className="small">{p.specialty}</p>}
+            {p.doctors?.length > 0 && <p className="small muted">{p.doctors.join(" · ")}</p>}
+            {p.address && <p className="small muted">{p.address}</p>}{p.hours && <p className="small muted">🕒 {p.hours}</p>}
+            <div className="row mt" style={{ gap: ".4rem" }}>
+              {p.phone ? <a className="btn sm" href={`tel:${p.phone.split(/[;,]/)[0].replace(/[^\d+]/g, "")}`}><Phone size={13} style={{ verticalAlign: "-2px" }} /> {p.phone}</a> : <span className="small muted">Phone not listed</span>}
+              <a className="btn sm ghost" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`}><Navigation size={13} style={{ verticalAlign: "-2px" }} /> Directions</a>
+            </div></div>))}</div>
+        <div style={{ position: "sticky", top: 16, alignSelf: "start" }}>{sel && <><iframe className="map" style={{ height: 320 }} title="map"
+          src={`https://www.openstreetmap.org/export/embed.html?bbox=${sel.lng - 0.012}%2C${sel.lat - 0.008}%2C${sel.lng + 0.012}%2C${sel.lat + 0.008}&layer=mapnik&marker=${sel.lat}%2C${sel.lng}`} />
+          <p className="small muted">{sel.name} · © OpenStreetMap contributors</p></>}</div>
+      </div></div>}
     <p className="small muted mt">Use headphones to avoid echo. Audio is streamed to Google Gemini for processing. In an emergency call 108 / 112.</p>
   </>);
 }
