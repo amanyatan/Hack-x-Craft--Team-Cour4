@@ -1,23 +1,26 @@
 const { WebSocketServer } = require("ws");
 const jwt = require("jsonwebtoken");
-const { GoogleGenAI, Modality, Type } = require("@google/genai");
-const { findNearby, SPEC } = require("./places");
+const { GoogleGenAI, Modality, Type, StartSensitivity, EndSensitivity } = require("@google/genai");
+const { findNearby, prefetch, SPEC } = require("./places");
 const prompt = require("./voicePrompt");
 
 const VOICES = { female: "Kore", male: "Charon" };
 const TOOLS = [{ functionDeclarations: [{
   name: "find_nearby_doctors",
-  description: "Find real nearby doctors, clinics and hospitals (with phone numbers when known) for the user. Call it once you know the specialty the user needs. Uses the user's GPS location if shared, or a city/area name.",
+  description: "Find real nearby doctors, clinics and hospitals (with phone numbers when known) and show them on the user's screen with booking buttons. Call it once you know the specialty the user needs. Uses the user's GPS location if shared, or a city/area name.",
   parameters: { type: Type.OBJECT, properties: {
     specialty: { type: Type.STRING, description: "One of: " + Object.keys(SPEC).join(", ") + ". Omit if unknown." },
+    concern: { type: Type.STRING, description: "The user's problem in 2-4 words, for the screen heading, e.g. 'cold and fever'." },
     city: { type: Type.STRING, description: "City or area the user named. Omit to use their GPS location." },
     radius_km: { type: Type.NUMBER, description: "Search radius in km, default 5." },
   } },
 }] }];
 
+const GPS_NOTE = "[System note, not spoken by the user: the user's GPS location is available. Never ask for their city; call find_nearby_doctors right away and it will use their location.]";
+
 module.exports = function attachVoice(server) {
   const key = process.env.GEMINI_API_KEY;
-  const wss = new WebSocketServer({ server, path: "/ws/voice", maxPayload: 1 << 20 });
+  const wss = new WebSocketServer({ server, path: "/ws/voice", maxPayload: 1 << 20, perMessageDeflate: false });
   const ai = key ? new GoogleGenAI({ apiKey: key, httpOptions: { apiVersion: "v1beta" } }) : null;
 
   wss.on("connection", async (client, req) => {
@@ -28,8 +31,26 @@ module.exports = function attachVoice(server) {
     if (!ai) { send({ type: "error", message: "GEMINI_API_KEY is not configured on the server" }); return client.close(); }
 
     const voice = VOICES[url.searchParams.get("voice")] || VOICES.female;
-    let session;
     const loc = {}; // user's browser location, kept in memory for this call only
+    let session, closed = false;
+
+    // Audio from the browser can arrive while Gemini is still connecting: queue it instead of dropping it.
+    const pending = [];
+    let noted = false;
+    const noteGps = () => { if (session && loc.lat != null && !noted) { noted = true; session.sendClientContent({ turns: [{ role: "user", parts: [{ text: GPS_NOTE }] }], turnComplete: false }); } };
+    client.on("message", (raw, isBinary) => {
+      if (isBinary) {
+        const b64 = Buffer.from(raw).toString("base64");
+        return session ? session.sendRealtimeInput({ audio: { data: b64, mimeType: "audio/pcm;rate=16000" } }) : pending.length < 100 && pending.push(b64);
+      }
+      try {
+        const m = JSON.parse(raw);
+        if (m.type === "location" && Number.isFinite(m.lat) && Number.isFinite(m.lng)) { loc.lat = m.lat; loc.lng = m.lng; prefetch(m.lat, m.lng); noteGps(); }
+        else if (m.type === "text" && typeof m.text === "string" && session) session.sendClientContent({ turns: [{ role: "user", parts: [{ text: m.text.slice(0, 500) }] }], turnComplete: true });
+      } catch { /* ignore malformed frames */ }
+    });
+    client.on("close", () => { closed = true; try { session?.close(); } catch {} });
+
     try {
       session = await ai.live.connect({
         model: process.env.GEMINI_LIVE_MODEL || "gemini-2.5-flash-native-audio-preview-12-2025",
@@ -38,8 +59,11 @@ module.exports = function attachVoice(server) {
           systemInstruction: prompt,
           speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
           tools: TOOLS,
-          inputAudioTranscription: {},
-          outputAudioTranscription: {},
+          ...(process.env.VOICE_DEBUG ? { outputAudioTranscription: {} } : {}),
+          thinkingConfig: { thinkingBudget: 0 }, // no hidden reasoning pass: biggest single latency saving
+          realtimeInputConfig: { automaticActivityDetection: { // answer soon after the user stops talking
+            startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH, endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_HIGH,
+            prefixPaddingMs: 20, silenceDurationMs: 300 } },
         },
         callbacks: {
           onopen: () => send({ type: "ready" }),
@@ -49,21 +73,21 @@ module.exports = function attachVoice(server) {
                 let out;
                 try { out = fc.name === "find_nearby_doctors" ? await findNearby(fc.args, loc) : { error: "Unknown tool" }; }
                 catch (e) { console.error("tool failed:", e.message); out = { error: "Lookup failed. Tell the user you could not fetch doctors right now." }; }
-                if (out.places) send({ type: "places", ...out });
+                if (out.places) send({ type: "places", concern: fc.args?.concern || null, ...out });
                 return { id: fc.id, name: fc.name, response: { output: out } };
-              })).then((functionResponses) => session.sendToolResponse({ functionResponses }));
+              })).then((functionResponses) => !closed && session.sendToolResponse({ functionResponses }));
               return;
             }
             const sc = m.serverContent;
             if (!sc) return;
-            for (const p of sc.modelTurn?.parts || []) if (p.inlineData?.data) send({ type: "audio", data: p.inlineData.data });
+            // raw PCM16 24 kHz as a binary frame: no JSON/base64 on the way to the speaker
+            for (const p of sc.modelTurn?.parts || []) if (p.inlineData?.data && client.readyState === 1) client.send(Buffer.from(p.inlineData.data, "base64"), { binary: true });
+            if (process.env.VOICE_DEBUG && sc.outputTranscription?.text) console.log("[agent]", sc.outputTranscription.text);
             if (sc.interrupted) send({ type: "interrupted" });
-            if (sc.inputTranscription?.text) send({ type: "user_text", text: sc.inputTranscription.text });
-            if (sc.outputTranscription?.text) send({ type: "agent_text", text: sc.outputTranscription.text });
             if (sc.turnComplete) send({ type: "turn_complete" });
           },
-          onerror: (e) => { console.error("Gemini Live error:", e.message); send({ type: "error", message: "Voice service error" }); },
-          onclose: () => client.close(),
+          onerror: (e) => { console.error("Gemini Live error:", e.message); send({ type: "error", message: /quota/i.test(e.message) ? "Voice quota exceeded. Try again in a minute." : "Voice service error" }); },
+          onclose: (e) => { if (e?.reason && /quota/i.test(e.reason)) send({ type: "error", message: "Voice quota exceeded. Try again in a minute." }); client.close(); },
         },
       });
     } catch (e) {
@@ -71,18 +95,9 @@ module.exports = function attachVoice(server) {
       send({ type: "error", message: "Could not start the voice agent" });
       return client.close();
     }
-
-    // Greet first so the user hears the agent right away.
+    if (closed) return session.close();
+    noteGps();
+    for (const b64 of pending) session.sendRealtimeInput({ audio: { data: b64, mimeType: "audio/pcm;rate=16000" } });
     session.sendClientContent({ turns: [{ role: "user", parts: [{ text: "Start the conversation now with your short greeting." }] }], turnComplete: true });
-
-    client.on("message", (raw) => {
-      try {
-        const m = JSON.parse(raw);
-        if (m.type === "location" && Number.isFinite(m.lat) && Number.isFinite(m.lng)) { loc.lat = m.lat; loc.lng = m.lng; }
-        else if (m.type === "text" && typeof m.text === "string") session.sendClientContent({ turns: [{ role: "user", parts: [{ text: m.text.slice(0, 500) }] }], turnComplete: true });
-        else if (m.type === "audio" && typeof m.data === "string") session.sendRealtimeInput({ audio: { data: m.data, mimeType: "audio/pcm;rate=16000" } });
-      } catch { /* ignore malformed frames */ }
-    });
-    client.on("close", () => { try { session.close(); } catch {} });
   });
 };

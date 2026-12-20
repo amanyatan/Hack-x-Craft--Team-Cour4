@@ -234,7 +234,7 @@ app.get("/api/me/export", auth, wrap(async (req, res) => {
   const id = req.user.id;
   res.json({
     user: (await q("SELECT id,email,name,role,created_at FROM users WHERE id=$1", [id]))[0], profile: (await q("SELECT * FROM profiles WHERE user_id=$1", [id]))[0] || null,
-    plans: await q("SELECT * FROM plans WHERE user_id=$1", [id]), reports: await q("SELECT * FROM reports WHERE user_id=$1", [id]), chats: await q("SELECT * FROM chat_messages WHERE user_id=$1", [id]),
+    plans: await q("SELECT * FROM plans WHERE user_id=$1", [id]), appointments: await q("SELECT * FROM appointments WHERE user_id=$1", [id]), reports: await q("SELECT * FROM reports WHERE user_id=$1", [id]), chats: await q("SELECT * FROM chat_messages WHERE user_id=$1", [id]),
   });
 }));
 app.delete("/api/me", auth, wrap(async (req, res) => { await q("DELETE FROM users WHERE id=$1", [req.user.id]); res.json({ ok: true }); }));
@@ -287,6 +287,24 @@ app.delete("/api/plan-items/:id", auth, wrap(async (req, res) => {
 app.get("/api/reminders", auth, wrap(async (req, res) => res.json(await q(
   `SELECT i.id,i.title,i.kind,i.due_at,p.title AS plan FROM plan_items i JOIN plans p ON p.id=i.plan_id
    WHERE p.user_id=$1 AND NOT i.done AND i.due_at IS NOT NULL AND i.due_at < now() + interval '7 days' ORDER BY i.due_at`, [req.user.id]))));
+
+// ---------- appointments (requests saved in the user's account; the clinic is confirmed by phone) ----------
+app.get("/api/appointments", auth, wrap(async (req, res) => res.json(await q("SELECT * FROM appointments WHERE user_id=$1 ORDER BY scheduled_at", [req.user.id]))));
+app.post("/api/appointments", auth, wrap(async (req, res) => {
+  const b = req.body || {}, when = new Date(b.scheduled_at);
+  if (!(b.clinic_name || "").trim() || isNaN(when) || when < new Date(Date.now() - 60_000)) return bad(res, "Clinic and a future date/time are required");
+  const [a] = await q(
+    `INSERT INTO appointments(user_id,clinic_name,specialty,concern,phone,address,lat,lng,scheduled_at,patient_name,note) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+    [req.user.id, b.clinic_name.slice(0, 200), b.specialty || null, (b.concern || "").slice(0, 200) || null, b.phone || null, b.address || null,
+      Number.isFinite(b.lat) ? b.lat : null, Number.isFinite(b.lng) ? b.lng : null, when, (b.patient_name || "").slice(0, 100) || null, (b.note || "").slice(0, 500) || null]);
+  res.json(a);
+}));
+app.patch("/api/appointments/:id", auth, wrap(async (req, res) => {
+  if (!["requested", "confirmed", "completed", "cancelled"].includes(req.body.status)) return bad(res, "Invalid status");
+  const [a] = await q("UPDATE appointments SET status=$1 WHERE id=$2 AND user_id=$3 RETURNING *", [req.body.status, req.params.id, req.user.id]);
+  a ? res.json(a) : bad(res, "Not found", 404);
+}));
+app.delete("/api/appointments/:id", auth, wrap(async (req, res) => { await q("DELETE FROM appointments WHERE id=$1 AND user_id=$2", [req.params.id, req.user.id]); res.json({ ok: true }); }));
 
 // ---------- admin portal ----------
 const ADM = [auth, admin];

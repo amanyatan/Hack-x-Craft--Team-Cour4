@@ -47,6 +47,10 @@ CREATE TABLE IF NOT EXISTS plan_items (
 CREATE TABLE IF NOT EXISTS chat_messages (
   id SERIAL PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   role TEXT NOT NULL, content TEXT NOT NULL, created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS appointments (
+  id SERIAL PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  clinic_name TEXT NOT NULL, specialty TEXT, concern TEXT, phone TEXT, address TEXT, lat DOUBLE PRECISION, lng DOUBLE PRECISION,
+  scheduled_at TIMESTAMPTZ NOT NULL, patient_name TEXT, note TEXT, status TEXT NOT NULL DEFAULT 'requested', created_at TIMESTAMPTZ DEFAULT now());
 CREATE TABLE IF NOT EXISTS reports (
   id SERIAL PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   filename TEXT, extracted_text TEXT, summary JSONB, created_at TIMESTAMPTZ DEFAULT now());

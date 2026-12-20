@@ -2,12 +2,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Sparkles, LayoutDashboard, MessageSquare, IndianRupee, MapPin, Scale, ClipboardList, FileText, ShieldCheck, Siren, Settings, PanelLeft, Moon, Sun, LogOut, Menu } from "lucide-react";
+import { Sparkles, CalendarCheck, LayoutDashboard, MessageSquare, IndianRupee, MapPin, Scale, ClipboardList, FileText, ShieldCheck, Siren, Settings, PanelLeft, Moon, Sun, LogOut, Menu } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import Nav from "./Nav";
 
 const ITEMS = [
-  ["/ask-ai", "Ask AI", Sparkles], ["/dashboard", "Dashboard", LayoutDashboard], ["/assistant", "Text chat", MessageSquare], ["/estimate", "Cost estimator", IndianRupee],
+  ["/ask-ai", "Ask AI", Sparkles], ["/appointments", "Appointments", CalendarCheck], ["/dashboard", "Dashboard", LayoutDashboard], ["/assistant", "Text chat", MessageSquare], ["/estimate", "Cost estimator", IndianRupee],
   ["/hospitals", "Hospitals", MapPin], ["/compare", "Compare", Scale], ["/plans", "Plans", ClipboardList], ["/reports", "Reports", FileText], ["/verify", "Verify claims", ShieldCheck], ["/emergency", "Emergency", Siren],
 ];
 

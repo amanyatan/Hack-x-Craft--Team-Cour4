@@ -4,12 +4,13 @@ const { q } = require("../db");
 const UA = "MedNavigator/1.0 (hackathon demo)";
 const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
 const cache = new Map();
+const noCache = new WeakSet(); // results built without OSM data are not cached, so a later retry can use the filled OSM cache
 const TTL = 10 * 60_000;
 const memo = async (key, fn) => {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.t < TTL) return hit.v;
   const v = await fn();
-  cache.set(key, { t: Date.now(), v });
+  if (!noCache.has(v)) cache.set(key, { t: Date.now(), v });
   return v;
 };
 
@@ -45,6 +46,19 @@ async function geocode(place) {
   geocodeCache.set(key, out);
   return out;
 }
+
+const osmCache = new Map();
+// Raw OSM elements, cached per ~1 km cell and shared while in flight. Failures are not cached.
+function overpassCached(lat, lng, radius) {
+  const key = `${lat.toFixed(2)},${lng.toFixed(2)},${radius}`;
+  const hit = osmCache.get(key);
+  if (hit && Date.now() - hit.t < 30 * 60_000) return hit.p;
+  const p = overpass(lat, lng, radius);
+  osmCache.set(key, { t: Date.now(), p });
+  p.catch(() => osmCache.delete(key));
+  return p;
+}
+const prefetch = (lat, lng) => overpassCached(lat, lng, 5000).catch(() => {});
 
 async function overpass(lat, lng, radius) {
   const body = `[out:json][timeout:20];(nwr(around:${radius},${lat},${lng})[amenity~"^(clinic|doctors|hospital|dentist)$"];nwr(around:${radius},${lat},${lng})[healthcare~"^(doctor|clinic|hospital|dentist)$"];);out center tags 120;`;
@@ -107,23 +121,26 @@ async function findNearby(args = {}, session = {}) {
   return memo(key, async () => {
     let places = [], source = "OpenStreetMap";
     const dbP = fromDb(lat, lng, args.specialty).catch(() => []); // runs in parallel, used only if OSM has too few results
-    try {
-      let els = await overpass(lat, lng, radius);
-      if (els.length < 5 && radius < 15000) els = await overpass(lat, lng, 15000);
+    // Give OpenStreetMap 4 s at most: a voice call cannot wait longer. The request keeps running and fills the cache for next time.
+    const osm = overpassCached(lat, lng, radius);
+    const els = await Promise.race([osm.catch(() => null), new Promise((r) => setTimeout(() => r(null), 4000))]);
+    if (els) {
       places = els.map((e) => fromOsm(e, lat, lng)).filter(Boolean);
       const hit = places.filter((p) => matches(p, args.specialty));
       places = hit.length ? hit : places;
-    } catch (e) { console.warn("Overpass failed:", e.message); }
+    }
     if (places.length < 3) { places = places.concat(await dbP); source = places.some((p) => p.source === "OpenStreetMap") ? "OpenStreetMap + demo database" : "demo database"; }
     const seen = new Set();
     places = places.filter((p) => !seen.has(p.name.toLowerCase()) && seen.add(p.name.toLowerCase()))
       .sort((a, b) => (b.phone ? 1 : 0) - (a.phone ? 1 : 0) || a.distance_km - b.distance_km).slice(0, 6)
       .sort((a, b) => a.distance_km - b.distance_km);
-    return {
+    const result = {
       searched_near: where, center: { lat, lng }, specialty: args.specialty || null, source, count: places.length, places,
       note: "Data comes from OpenStreetMap listings and may be missing phone numbers or outdated. Ask the user to call and confirm. Never invent missing details.",
     };
+    if (!els) noCache.add(result);
+    return result;
   });
 }
 
-module.exports = { findNearby, geocode, SPEC };
+module.exports = { findNearby, geocode, prefetch, SPEC };
