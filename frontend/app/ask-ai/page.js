@@ -44,9 +44,10 @@ export default function AskAI() {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
       const mic = new AudioContext({ sampleRate: 16000 });
       await mic.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" })));
-      const play = new AudioContext({ sampleRate: 24000 });
+      const playCtx = new AudioContext({ sampleRate: 24000 });
       const ws = new WebSocket(`${WS}?voice=${voice}&token=${encodeURIComponent(getToken())}`);
-      r.current = { ws, mic, play, stream };
+      r.current = { ws, mic, play: playCtx, stream };
+      playCtx.resume(); mic.resume();
 
       const node = new AudioWorkletNode(mic, "pcm");
       mic.createMediaStreamSource(stream).connect(node);
