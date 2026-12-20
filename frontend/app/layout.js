@@ -1,6 +1,6 @@
 import "./globals.css";
 import AuthProvider from "@/components/AuthProvider";
-import Nav from "@/components/Nav";
+import Shell from "@/components/Shell";
 
 export const metadata = {
   title: "MedNavigator — AI healthcare navigation & cost transparency",
@@ -12,8 +12,7 @@ export default function RootLayout({ children }) {
     <html lang="en">
       <body>
         <AuthProvider>
-          <Nav />
-          <main className="wrap">{children}</main>
+          <Shell>{children}</Shell>
           <footer className="foot">
             MedNavigator is a navigation aid. Cost figures are <b>indicative</b> and built on synthetic demo data. It does not diagnose or replace a doctor. Emergency? Call <b>108</b> / <b>112</b>.
           </footer>

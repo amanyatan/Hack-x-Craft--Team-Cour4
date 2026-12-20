@@ -11,7 +11,7 @@ export default function Assistant() {
   const [busy, setBusy] = useState(false);
   const [sugg, setSugg] = useState([]);
   const end = useRef(null);
-  useEffect(() => end.current?.scrollIntoView({ behavior: "smooth" }), [msgs]);
+  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs]);
 
   const send = async (e) => {
     e.preventDefault();

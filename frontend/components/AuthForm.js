@@ -14,7 +14,7 @@ export default function AuthForm({ mode }) {
   const [busy, setBusy] = useState(false);
   const gbtn = useRef(null);
 
-  const done = (r) => { login(r); router.push("/dashboard"); };
+  const done = (r) => { login(r); router.push("/ask-ai"); };
 
   useEffect(() => {
     let cancelled = false;

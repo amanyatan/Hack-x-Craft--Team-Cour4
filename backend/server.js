@@ -318,4 +318,4 @@ app.use((req, res) => bad(res, "Not found", 404));
 app.use((err, req, res, _next) => { console.error(err); bad(res, "Server error", 500); });
 
 const port = process.env.PORT || 5000;
-migrate().then(() => app.listen(port, () => console.log(`Backend running on :${port}`))).catch((e) => { console.error("Startup failed:", e.message); process.exit(1); });
+migrate().then(() => { const s = app.listen(port, () => console.log(`Backend running on :${port}`)); require("./lib/voice")(s); }).catch((e) => { console.error("Startup failed:", e.message); process.exit(1); });

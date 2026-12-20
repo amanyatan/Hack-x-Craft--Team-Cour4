@@ -11,7 +11,7 @@ export default function AuthProvider({ children }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (!localStorage.getItem("token")) return setReady(true);
+    if (!localStorage.getItem("token")) { setReady(true); return; }
     api("/auth/me").then((r) => setUser(r.user)).catch(() => localStorage.removeItem("token")).finally(() => setReady(true));
   }, []);
 
