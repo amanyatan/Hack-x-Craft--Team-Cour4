@@ -136,6 +136,7 @@ async function findNearby(args = {}, session = {}) {
       .sort((a, b) => a.distance_km - b.distance_km);
     const result = {
       searched_near: where, center: { lat, lng }, specialty: args.specialty || null, source, count: places.length, places,
+      speak: "The full list is already on the user's screen. Reply in AT MOST two short spoken sentences: name only the closest clinic and tell them to pick one on screen. Do not read out the list.",
       note: "Data comes from OpenStreetMap listings and may be missing phone numbers or outdated. Ask the user to call and confirm. Never invent missing details.",
     };
     if (!els) noCache.add(result);

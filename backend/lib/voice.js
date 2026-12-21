@@ -70,9 +70,10 @@ module.exports = function attachVoice(server) {
           onmessage: (m) => {
             if (m.toolCall) {
               Promise.all(m.toolCall.functionCalls.map(async (fc) => {
-                let out;
+                let out; const t0 = Date.now();
                 try { out = fc.name === "find_nearby_doctors" ? await findNearby(fc.args, loc) : { error: "Unknown tool" }; }
                 catch (e) { console.error("tool failed:", e.message); out = { error: "Lookup failed. Tell the user you could not fetch doctors right now." }; }
+                console.log(`[voice] tool ${fc.name} took ${Date.now() - t0} ms`);
                 if (out.places) send({ type: "places", concern: fc.args?.concern || null, ...out });
                 return { id: fc.id, name: fc.name, response: { output: out } };
               })).then((functionResponses) => !closed && session.sendToolResponse({ functionResponses }));
