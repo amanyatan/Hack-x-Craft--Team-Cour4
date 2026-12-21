@@ -144,26 +144,6 @@ export default function Landing() {
       });
     });
 
-    // ---- horizontal scroll (desktop): the "How it works" track is pinned and slides sideways while you scroll down
-    mm.add("(min-width: 900px) and (prefers-reduced-motion: no-preference)", () => {
-      const sec = el.querySelector("#how");
-      const track = el.querySelector("#how .ld-hs-track");
-      const bar = el.querySelector("#how .ld-hs-prog i");
-      if (!sec || !track) return;
-      const dist = () => Math.max(0, track.scrollWidth - sec.clientWidth);
-      const move = gsap.to(track, {
-        x: () => -dist(), ease: "none",
-        scrollTrigger: {
-          trigger: sec, start: "top top", end: () => "+=" + dist(), pin: true, scrub: 0.8, anticipatePin: 1, invalidateOnRefresh: true, refreshPriority: 1,
-          onUpdate: (s) => { if (bar) bar.style.transform = `scaleX(${s.progress})`; },
-        },
-      });
-      gsap.utils.toArray("#how .ld-hs-card").forEach((card) => {
-        gsap.fromTo(card.querySelector("img"), { scale: 1.28 }, { scale: 1.02, ease: "none", scrollTrigger: { trigger: card, containerAnimation: move, start: "left 92%", end: "left 18%", scrub: true } });
-        gsap.from(card.querySelector(".ld-hs-body"), { y: 40, opacity: 0, ease: "power2.out", scrollTrigger: { trigger: card, containerAnimation: move, start: "left 80%", end: "left 45%", scrub: true } });
-      });
-    });
-
     const refresh = () => ScrollTrigger.refresh();
     window.addEventListener("load", refresh);
     return () => {
@@ -241,6 +221,7 @@ export default function Landing() {
         {/* ---------- iris scroll: slides over the hero, its circle opens onto "How it works" ---------- */}
         <Iris
           words={IRIS_WORDS} at={IRIS_AT} length={3} revealShare={0.45} ground="var(--ld-bg)" ink="var(--ld-g3)"
+          anchorId="how"
           visual={(
             <div className="ld-hs" aria-hidden>
               <div className="ld-hs-track">
@@ -249,7 +230,11 @@ export default function Landing() {
                   <p className="ld-lead">One workflow, four steps. Keep scrolling and the story slides across.</p>
                   <span className="ld-hint">Scroll <ArrowRight size={16} /></span>
                 </div>
-                {STEPS.slice(0, 2).map((step) => stepCard(step, true))}
+                {STEPS.map((step) => stepCard(step, true))}
+                <div className="ld-hs-end">
+                  <h3>Ready when you are.</h3>
+                  <Link href={cta[0]} className="ld-btn" tabIndex={-1}>{cta[1]}<span className="ld-arrow"><ArrowUpRight size={16} /></span></Link>
+                </div>
               </div>
               <div className="ld-hs-prog"><i /></div>
             </div>
@@ -257,23 +242,6 @@ export default function Landing() {
         />
 
         <div className="ld-after">
-        {/* ---------- how it works: horizontal scroll ---------- */}
-        <section className="ld-hs" id="how">
-          <div className="ld-hs-track">
-            <div className="ld-hs-intro">
-              <h2 className="ld-h2">From the first symptom to a budgeted plan.</h2>
-              <p className="ld-lead">One workflow, four steps. Keep scrolling and the story slides across.</p>
-              <span className="ld-hint">Scroll <ArrowRight size={16} /></span>
-            </div>
-            {STEPS.map((step) => stepCard(step))}
-            <div className="ld-hs-end">
-              <h3>Ready when you are.</h3>
-              <Link href={cta[0]} className="ld-btn">{cta[1]}<span className="ld-arrow"><ArrowUpRight size={16} /></span></Link>
-            </div>
-          </div>
-          <div className="ld-hs-prog" aria-hidden><i /></div>
-        </section>
-
         {/* ---------- marquee ---------- */}
         <section className="ld-marq" aria-hidden>
           <div className="ld-marq-in">
