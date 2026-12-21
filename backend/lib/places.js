@@ -1,7 +1,7 @@
 // Nearby doctors/clinics: OpenStreetMap (Overpass + Nominatim, no API key) with fallback to our own database.
 const { q } = require("../db");
 
-const UA = "MedNavigator/1.0 (hackathon demo)";
+const UA = "NuroCare/1.0 (hackathon demo)";
 const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
 const cache = new Map();
 const noCache = new WeakSet(); // results built without OSM data are not cached, so a later retry can use the filled OSM cache

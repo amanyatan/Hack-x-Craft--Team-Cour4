@@ -1,4 +1,4 @@
-export const metadata = { title: "Features — MedNavigator" };
+export const metadata = { title: "Features — NuroCare" };
 const G = {
   "Assistant": ["Natural-language chat in English and Hindi", "Symptom → specialty guidance (no diagnosis)", "Emergency keyword detection with 108/112 prompts", "Optional LLM replies (Groq) with a rule-based fallback"],
   "Cost": ["Consultations, tests, procedures and treatments", "Itemised breakdown + likely extra expenses", "Tier, hospital type and room category aware", "Ranges with confidence level and data-source note", "Calibrated on submitted bills (learns as users add real bills)"],

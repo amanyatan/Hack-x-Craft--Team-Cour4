@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export const metadata = { title: "Product — MedNavigator" };
+export const metadata = { title: "Product — NuroCare" };
 const STEPS = [
   ["1. Tell us what is wrong", "Chat in English or Hindi. The assistant maps symptoms to a specialty and flags emergencies instantly."],
   ["2. See what it may cost", "Pick a treatment, city tier and hospital type. Get an itemised range with confidence and sources, plus likely extra costs."],

@@ -18,11 +18,7 @@ const GROUPS = [
 ];
 const PHONE_MAIN = [["/dashboard", "Dashboard", LayoutDashboard], ["/ask-ai", "Voice", Sparkles], ["/expenses", "Expenses", Wallet]];
 
-export const Logo = ({ className }) => (
-  <svg viewBox="0 0 32 32" className={className} fill="none" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="3.5" y="3.5" width="25" height="25" rx="8.5" /><path d="M16 23.5v-9" /><path d="M16 16c0-4.2 2.9-6.9 7-6.9 0 4.2-2.9 6.9-7 6.9Z" /><path d="M16 19c0-3.3-2.3-5.4-5.6-5.4 0 3.3 2.3 5.4 5.6 5.4Z" />
-  </svg>
-);
+export const Logo = ({ className }) => <img src="/logo.svg" alt="" width={40} height={40} className={className} />;
 const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
 const lbl = (t) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const inr = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
@@ -80,7 +76,7 @@ export default function Shell({ children }) {
   // the landing page brings its own header, footer and smooth scrolling, so it renders on its own for everyone (inside the workspace frame it could not scroll the window)
   if (path === "/") return <>{children}</>;
   // sign-in and sign-up show only the form: no sidebar, top bar or site menu, even if a session is still stored
-  if (path === "/login" || path === "/signup") return (<main className="auth-bare"><Link href="/" className="auth-logo"><Logo /> <span>MedNavigator</span></Link>{children}</main>);
+  if (path === "/login" || path === "/signup") return (<main className="auth-bare"><Link href="/" className="auth-logo"><Logo /> <span>NuroCare</span></Link>{children}</main>);
   if (!ready || !user) return (<><Nav /><main className="wrap">{children}</main></>);
 
   const hits = q.trim() ? flat.filter(([, l]) => l.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : [];
@@ -91,7 +87,7 @@ export default function Shell({ children }) {
     <DashContext.Provider value={{ data, refresh }}>
       <div className="shell">
         <aside className="side" aria-label="Primary">
-          <Link href="/dashboard" className="logo"><Logo /> <span>MedNavigator</span></Link>
+          <Link href="/dashboard" className="logo"><Logo /> <span>NuroCare</span></Link>
           <div className="side-nav" ref={navRef}>
             <span ref={railRef} className="rail" aria-hidden="true" style={{ opacity: 0 }} />
             {groups.map(([g, list]) => (

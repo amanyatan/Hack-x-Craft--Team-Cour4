@@ -28,7 +28,7 @@ const STEPS = [
 const MARQUEE = ["Symptom to specialty", "Cost estimates", "Hospital comparison", "Emergency alerts", "Report summaries", "Care plans", "English + हिन्दी", "Privacy-first"];
 
 const FAQ = [
-  ["Is this a diagnosis?", "No. MedNavigator suggests which kind of specialist to see and flags emergencies. It never diagnoses and does not replace a doctor."],
+  ["Is this a diagnosis?", "No. NuroCare suggests which kind of specialist to see and flags emergencies. It never diagnoses and does not replace a doctor."],
   ["Where do the cost figures come from?", "Estimates are indicative ranges, each labelled with its confidence and data source. The current build runs on synthetic demo data, so treat figures as examples."],
   ["Who is it for?", "Patients in Tier 2 and Tier 3 India, where price and choice are hardest to see, and administrators who keep facility data fresh."],
   ["What happens to my health data?", "It is stored only with your consent, and you can export or delete it at any time."],
@@ -166,7 +166,7 @@ export default function Landing() {
 
       {/* ---------- nav ---------- */}
       <header className="ld-pillnav">
-        <a href="#top" className="ld-logo" onClick={(e) => go(e, "top")}><span className="ld-mark"><Stethoscope size={18} /></span>MedNavigator</a>
+        <a href="#top" className="ld-logo" onClick={(e) => go(e, "top")}><img className="ld-mark" src="/logo.svg" alt="" width={38} height={38} />NuroCare</a>
         <nav className="ld-links" aria-label="Sections">
           {NAV.map(([id, l]) => <a key={id} href={`#${id}`} onClick={(e) => go(e, id)}>{l}</a>)}
         </nav>
@@ -192,7 +192,7 @@ export default function Landing() {
                 <span className="ld-hl"><span className="ld-g">The likely cost.</span></span>
                 <span className="ld-hl"><span>Before you walk in.</span></span>
               </h1>
-              <p className="ld-lead ld-fade">MedNavigator helps patients in Tier 2 and Tier 3 India find the right specialist, compare hospitals and see an itemised cost range, in English and हिन्दी.</p>
+              <p className="ld-lead ld-fade">NuroCare helps patients in Tier 2 and Tier 3 India find the right specialist, compare hospitals and see an itemised cost range, in English and हिन्दी.</p>
               <div className="ld-cta-row ld-fade">
                 <Link href={cta[0]} className="ld-btn">{cta[1]}<span className="ld-arrow"><ArrowUpRight size={16} /></span></Link>
                 <a href="#how" className="ld-btn ld-btn-line" onClick={(e) => go(e, "how")}>See how it works</a>
@@ -297,7 +297,7 @@ export default function Landing() {
             <div className="ld-cost-copy" data-rv>
               <span className="ld-eyebrow"><i />Cost transparency</span>
               <h2 className="ld-h2">See the likely cost before you step in.</h2>
-              <p className="ld-lead">Price is the hardest thing to see in a Tier 2 or Tier 3 city. MedNavigator turns it into a range you can plan around.</p>
+              <p className="ld-lead">Price is the hardest thing to see in a Tier 2 or Tier 3 city. NuroCare turns it into a range you can plan around.</p>
               <ul className="ld-checks">
                 <li><Check size={16} />Itemised by consultation, tests, procedure and room</li>
                 <li><Check size={16} />A confidence level and a data source on every estimate</li>
@@ -373,13 +373,13 @@ export default function Landing() {
       <footer className="ld-foot">
         <div className="ld-wrap">
           <div className="ld-foot-top">
-            <a href="#top" className="ld-logo" onClick={(e) => go(e, "top")}><span className="ld-mark"><Stethoscope size={18} /></span>MedNavigator</a>
+            <a href="#top" className="ld-logo" onClick={(e) => go(e, "top")}><img className="ld-mark" src="/logo.svg" alt="" width={38} height={38} />NuroCare</a>
             <nav>
               <Link href="/product">Product</Link><Link href="/features">Features</Link>
               {user ? <Link href="/dashboard">Dashboard</Link> : <><Link href="/login">Log in</Link><Link href="/signup">Sign up</Link></>}
             </nav>
           </div>
-          <p>MedNavigator is a navigation aid. Cost figures are <b>indicative</b> and built on synthetic demo data. It does not diagnose or replace a doctor. Emergency? Call <b>108</b> / <b>112</b>.</p>
+          <p>NuroCare is a navigation aid. Cost figures are <b>indicative</b> and built on synthetic demo data. It does not diagnose or replace a doctor. Emergency? Call <b>108</b> / <b>112</b>.</p>
         </div>
       </footer>
 

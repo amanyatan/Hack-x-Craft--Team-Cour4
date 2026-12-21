@@ -12,7 +12,7 @@ export default function Nav() {
   const links = user ? [...APP, ...(user.role === "admin" ? [["/admin", "Admin"]] : [])] : [["/product", "Product"], ["/features", "Features"]];
   return (
     <header className="nav">
-      <Link href={user ? "/dashboard" : "/"} className="logo">🩺 MedNavigator</Link>
+      <Link href={user ? "/dashboard" : "/"} className="logo"><img src="/logo.svg" alt="" width={28} height={28} style={{ verticalAlign: "-7px", marginRight: 8, borderRadius: 8 }} />NuroCare</Link>
       <nav>
         {links.map(([h, l]) => <Link key={h} href={h} className={path.startsWith(h) ? "on" : ""}>{l}</Link>)}
       </nav>

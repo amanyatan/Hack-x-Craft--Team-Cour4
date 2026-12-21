@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
 
-const MARK = "MedNavigator";
+const MARK = "NuroCare";
 const BY = "AI healthcare navigation";
 const STRIPES = 6;
 let shown = false; // survives in-app navigation, resets on a full reload
@@ -46,11 +46,11 @@ export default function Loader({ onDone }) {
   return (
     <div ref={root} className="ld-loader" aria-hidden>
       <div ref={content} className="ld-loader-in">
-        <div className="ld-mono ld-loader-top"><span>MedNavigator</span><span>Healthcare, simplified</span></div>
+        <div className="ld-mono ld-loader-top"><span>NuroCare</span><span>Healthcare, simplified</span></div>
         <div className="ld-loader-mid">
           <div className="ld-display ld-loader-mark">
             {MARK.split("").map((c, i) => (
-              <span key={i} className={`ld-l ${i >= 3 ? "ld-soft" : ""}`} style={{ "--i": i }}>
+              <span key={i} className={`ld-l ${i >= 4 ? "ld-soft" : ""}`} style={{ "--i": i }}>
                 <i className={`ld-c ${i === MARK.length - 1 ? "ld-c-last" : ""}`} />{c}
               </span>
             ))}

@@ -15,7 +15,7 @@ async function signIn() {
   try { const t = JSON.parse(fs.readFileSync(TOKEN_FILE, "utf8")); if (t.expires > Date.now() + 60_000) return t.token; } catch {}
   const meta = await (await fetch(`https://mcp.sarvam.ai/.well-known/oauth-authorization-server/voice-agents`)).json();
   const reg = await (await fetch(meta.registration_endpoint, { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ client_name: "MedNavigator reminder agent publisher", redirect_uris: [REDIRECT], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }) })).json();
+    body: JSON.stringify({ client_name: "NuroCare reminder agent publisher", redirect_uris: [REDIRECT], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }) })).json();
   if (!reg.client_id) throw new Error("Sarvam refused to register this publisher: " + JSON.stringify(reg).slice(0, 200));
   const verifier = crypto.randomBytes(48).toString("base64url"), challenge = crypto.createHash("sha256").update(verifier).digest("base64url"), state = crypto.randomBytes(16).toString("hex");
   const url = new URL(meta.authorization_endpoint);

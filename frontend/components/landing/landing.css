@@ -1,4 +1,4 @@
-/* ===== MedNavigator landing page =====
+/* ===== NuroCare landing page =====
    Light mode. White is the primary colour, forest green (the app's --fy-a #1d7347 family) the secondary, mint only as a soft highlight.
    Everything is scoped under .ld-root (or an ld- prefix) so the app's global styles cannot touch it and it cannot touch the app. */
 
@@ -87,7 +87,7 @@ html.lenis, html.lenis body { height: auto; }
 /* ---------- nav ---------- */
 .ld-pillnav { position: fixed; z-index: 60; top: 14px; left: 50%; translate: -50% 0; width: min(1080px, calc(100% - 1.5rem)); height: 64px; padding: 0 .65rem 0 1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-radius: 999px; background: rgb(255 255 255 / .82); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); box-shadow: 0 0 0 1px rgb(15 26 19 / .06), 0 14px 34px -18px rgb(15 26 19 / .28); }
 .ld-logo { display: inline-flex; align-items: center; gap: .6rem; font-weight: 700; letter-spacing: -.02em; font-size: 1.05rem; }
-.ld-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: #fff; background: linear-gradient(160deg, var(--ld-g1), var(--ld-g3)); }
+.ld-mark { display: block; width: 38px; height: 38px; border-radius: 12px; }
 .ld-links { display: flex; gap: .25rem; }
 .ld-links a { padding: .5rem .9rem; border-radius: 999px; font-size: .92rem; font-weight: 500; color: var(--ld-mut); transition: background .25s, color .25s; }
 .ld-links a:hover { background: var(--ld-soft); color: var(--ld-g2); }

@@ -7,7 +7,7 @@ module.exports = ({ lang, report, compare }) => {
     report: { date: report.report_date, type: report.meta.report_type, abnormal: abn.map(({ name, value, unit, ref_low, ref_high, status }) => ({ name, value, unit, ref_low, ref_high, status })), normal: report.tests.filter((t) => t.status === "normal").map((t) => t.name), medicines_listed_in_report: report.medicines_listed },
     comparison_with_older_report: compare ? { older_date: compare.older.date, newer_date: compare.newer.date, overall: compare.overall, changes: compare.rows.map(({ name, previous, current, unit, verdict }) => ({ name, previous, current, unit, verdict })) } : null,
   };
-  return `You are Asha, a warm, calm voice assistant of MedNavigator who explains a user's medical lab report out loud, in simple words, like a caring family friend who understands health.
+  return `You are Asha, a warm, calm voice assistant of NuroCare who explains a user's medical lab report out loud, in simple words, like a caring family friend who understands health.
 
 LANGUAGE: Speak in ${NAMES[lang] || "English"} from the first word. If the user speaks another language, switch to it. Keep test names in English where that is clearer. Say numbers naturally.
 
