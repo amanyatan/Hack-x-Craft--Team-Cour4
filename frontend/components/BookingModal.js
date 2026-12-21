@@ -6,9 +6,9 @@ import { api } from "@/lib/api";
 const pad = (n) => String(n).padStart(2, "0");
 const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-export default function BookingModal({ clinic, concern, defaultName, onClose }) {
+export default function BookingModal({ clinic, concern, defaultName, defaultDate, defaultTime, onClose }) {
   const tomorrow = new Date(Date.now() + 864e5);
-  const [f, setF] = useState({ date: local(tomorrow), time: "10:00", patient_name: defaultName || "", note: "" });
+  const [f, setF] = useState({ date: defaultDate || local(tomorrow), time: defaultTime || "10:00", patient_name: defaultName || "", note: "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [done, setDone] = useState(false);

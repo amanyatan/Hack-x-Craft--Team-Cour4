@@ -47,19 +47,41 @@ const CITIES = [
   ["Patna", "Bihar", 2, 25.5941, 85.1376], ["Jaipur", "Rajasthan", 2, 26.9124, 75.7873], ["Ranchi", "Jharkhand", 2, 23.3441, 85.3096],
   ["Gorakhpur", "Uttar Pradesh", 3, 26.7606, 83.3732], ["Kota", "Rajasthan", 3, 25.2138, 75.8648], ["Dehradun", "Uttarakhand", 3, 30.3165, 78.0322],
 ];
-const ALL = ["General Medicine", "Pediatrics", "Gynecology", "Orthopedics", "Cardiology", "Neurology", "Pulmonology", "Urology", "General Surgery", "Ophthalmology", "ENT", "Dermatology", "Nephrology", "Endocrinology"];
+const ALL = ["General Medicine", "Pediatrics", "Gynecology", "Orthopedics", "Cardiology", "Neurology", "Pulmonology", "Urology", "General Surgery", "Ophthalmology", "ENT", "Dermatology", "Nephrology", "Endocrinology", "Oncology"];
 // [name suffix, kind, type, specialties, services, emergency, rating, accreditation]
 const TEMPLATES = [
   ["District Government Hospital", "hospital", "government", ALL.slice(0, 9), ["24x7 emergency", "Blood bank", "Free medicines", "Ambulance"], true, 3.6, null],
-  ["Medical College Hospital", "hospital", "government", ALL, ["24x7 emergency", "ICU", "Dialysis", "Blood bank", "Trauma centre"], true, 4.0, "NABH"],
-  ["City Care Multispeciality Hospital", "hospital", "private", ALL.slice(0, 10), ["24x7 emergency", "ICU", "Pharmacy", "Ambulance", "Cashless insurance"], true, 4.2, "NABH"],
-  ["Sunrise Heart & Neuro Institute", "hospital", "corporate", ["Cardiology", "Neurology", "Orthopedics", "Nephrology", "Pulmonology", "General Surgery"], ["24x7 emergency", "ICU", "Cath lab", "Dialysis", "Cashless insurance", "International patient desk"], true, 4.6, "NABH, JCI"],
+  ["Medical College Hospital", "hospital", "government", ALL, ["24x7 emergency", "ICU", "Dialysis", "Blood bank", "Trauma centre", "Cancer care"], true, 4.0, "NABH"],
+  ["City Care Multispeciality Hospital", "hospital", "private", [...ALL.slice(0, 10), "Oncology"], ["24x7 emergency", "ICU", "Pharmacy", "Cancer care", "Ambulance", "Cashless insurance"], true, 4.2, "NABH"],
+  ["Sunrise Heart & Neuro Institute", "hospital", "corporate", ["Cardiology", "Neurology", "Orthopedics", "Nephrology", "Pulmonology", "General Surgery", "Oncology"], ["24x7 emergency", "ICU", "Cancer care", "Cath lab", "Dialysis", "Cashless insurance", "International patient desk"], true, 4.6, "NABH, JCI"],
   ["Lifeline Diagnostics Centre", "diagnostic", "private", ["Pathology", "Radiology"], ["MRI", "CT", "X-Ray", "Ultrasound", "Home sample collection"], false, 4.1, "NABL"],
   ["Community Health Clinic", "clinic", "private", ["General Medicine", "Pediatrics", "Dermatology", "ENT"], ["OPD", "Pharmacy"], false, 3.9, null],
 ];
 const FIRST = ["Anil", "Sunita", "Rajesh", "Meera", "Vikram", "Priya", "Sanjay", "Neha", "Arvind", "Kavita", "Imran", "Deepa"];
 const LAST = ["Sharma", "Verma", "Singh", "Patel", "Gupta", "Khan", "Iyer", "Reddy", "Mishra", "Das"];
 const rnd = (a, i) => a[i % a.length];
+
+// Adds the 6 facility templates (+3 doctors each) for one city. Returns the running counter used for deterministic jitter.
+async function addCity(pool, [city, state, tier, lat, lng], n0 = 0) {
+  let n = n0;
+  for (const [i, [suffix, kind, type, spec, services, em, rating, acc]] of TEMPLATES.entries()) {
+    n++;
+    const jl = (((n * 37) % 100) - 50) / 1500; // small deterministic offset so markers do not overlap
+    const r = await pool.query(
+      `INSERT INTO hospitals(name,kind,city,state,tier,type,lat,lng,specialties,services,rating,accreditation,emergency,beds_available,verified,address)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,true,$15) RETURNING id`,
+      [`${city} ${suffix}`, kind, city, state, tier, type, lat + jl, lng - jl, spec, services, Math.min(5, +(rating + (((n * 7) % 5) - 2) / 10).toFixed(1)), acc, em, em ? 5 + ((n * 13) % 40) : null, `${city} (demo address)`]);
+    if (kind !== "diagnostic")
+      for (let d = 0; d < 3; d++) {
+        const s = spec[(d + i) % spec.length];
+        await pool.query("INSERT INTO doctors(hospital_id,name,specialty,experience_years,fee,languages) VALUES($1,$2,$3,$4,$5,$6)", [
+          r.rows[0].id, `Dr. ${rnd(FIRST, n + d)} ${rnd(LAST, n * 3 + d)} (demo)`, s, 5 + ((n + d * 5) % 25),
+          Math.round((type === "government" ? 50 : type === "private" ? 500 : 900) * (tier === 1 ? 1.2 : tier === 2 ? 1 : 0.8)),
+          ["English", "Hindi"]]);
+      }
+  }
+  return n;
+}
 
 module.exports = async function seed(pool) {
   for (const [slug, name, specialty, category, base, stay, comp, symptoms] of T)
@@ -68,24 +90,7 @@ module.exports = async function seed(pool) {
       [slug, name, specialty, category, base, stay, JSON.stringify(COMP[comp]), symptoms]);
 
   let n = 0;
-  for (const [city, state, tier, lat, lng] of CITIES) {
-    for (const [i, [suffix, kind, type, spec, services, em, rating, acc]] of TEMPLATES.entries()) {
-      n++;
-      const jl = (((n * 37) % 100) - 50) / 1500; // small deterministic offset so markers do not overlap
-      const r = await pool.query(
-        `INSERT INTO hospitals(name,kind,city,state,tier,type,lat,lng,specialties,services,rating,accreditation,emergency,beds_available,verified,address)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,true,$15) RETURNING id`,
-        [`${city} ${suffix}`, kind, city, state, tier, type, lat + jl, lng - jl, spec, services, Math.min(5, +(rating + (((n * 7) % 5) - 2) / 10).toFixed(1)), acc, em, em ? 5 + ((n * 13) % 40) : null, `${city} (demo address)`]);
-      if (kind !== "diagnostic")
-        for (let d = 0; d < 3; d++) {
-          const s = spec[(d + i) % spec.length];
-          await pool.query("INSERT INTO doctors(hospital_id,name,specialty,experience_years,fee,languages) VALUES($1,$2,$3,$4,$5,$6)", [
-            r.rows[0].id, `Dr. ${rnd(FIRST, n + d)} ${rnd(LAST, n * 3 + d)} (demo)`, s, 5 + ((n + d * 5) % 25),
-            Math.round((type === "government" ? 50 : type === "private" ? 500 : 900) * (tier === 1 ? 1.2 : tier === 2 ? 1 : 0.8)),
-            ["English", "Hindi"]]);
-        }
-    }
-  }
+  for (const c of CITIES) n = await addCity(pool, c, n);
   // synthetic "crowd-reported" bills so the calibration model has something to learn from; flagged synthetic
   const tr = (await pool.query("SELECT id,base_cost FROM treatments")).rows;
   const tm = { 1: 1, 2: 0.75, 3: 0.6 }, ym = { government: 0.15, private: 0.7, corporate: 1.1 };
@@ -97,3 +102,22 @@ module.exports = async function seed(pool) {
   }
   console.log("Seeded treatments, hospitals, doctors, synthetic bills.");
 };
+
+// cities added after the first release (insights.js adds them to an existing database)
+module.exports.EXTRA_CITIES = [
+  ["Bhopal", "Madhya Pradesh", 2, 23.2599, 77.4126], ["Pune", "Maharashtra", 1, 18.5204, 73.8567], ["Hyderabad", "Telangana", 1, 17.385, 78.4867],
+  ["Chennai", "Tamil Nadu", 1, 13.0827, 80.2707], ["Kolkata", "West Bengal", 1, 22.5726, 88.3639], ["Ahmedabad", "Gujarat", 1, 23.0225, 72.5714],
+  ["Raipur", "Chhattisgarh", 2, 21.2514, 81.6296], ["Varanasi", "Uttar Pradesh", 3, 25.3176, 82.9739],
+];
+module.exports.addCity = addCity;
+module.exports.ONCOLOGY = [
+  ["chemo-cycle", "Chemotherapy (per cycle)", "Oncology", "treatment", 35000, 1, "medical", ["cancer", "chemotherapy", "कैंसर", "कीमोथेरेपी"]],
+  ["radiotherapy", "Radiotherapy (full course)", "Oncology", "treatment", 180000, 0, "medical", ["cancer", "radiation", "tumour", "कैंसर", "रेडिएशन"]],
+  ["breast-cancer", "Breast Cancer Surgery + Therapy", "Oncology", "procedure", 450000, 5, "surgery", ["breast lump", "breast cancer", "स्तन कैंसर", "गांठ"]],
+  ["oral-cancer", "Oral Cancer Surgery", "Oncology", "procedure", 400000, 6, "surgery", ["mouth ulcer", "oral cancer", "मुंह का कैंसर", "तंबाकू"]],
+  ["cervical-cancer", "Cervical Cancer Treatment", "Oncology", "procedure", 350000, 5, "surgery", ["cervical cancer", "bleeding", "बच्चेदानी का कैंसर"]],
+  ["lung-cancer", "Lung Cancer Treatment (first line)", "Oncology", "treatment", 600000, 4, "medical", ["lung cancer", "persistent cough", "फेफड़ों का कैंसर"]],
+  ["colorectal-cancer", "Colorectal Cancer Surgery", "Oncology", "procedure", 500000, 7, "surgery", ["colon cancer", "blood in stool", "आंत का कैंसर"]],
+  ["pet-ct", "PET-CT Scan", "Oncology", "diagnostic", 25000, 0, "diag", ["cancer staging", "tumour", "कैंसर जांच"]],
+];
+module.exports.COMP = COMP;

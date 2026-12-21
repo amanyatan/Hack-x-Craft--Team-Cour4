@@ -4,6 +4,7 @@ const { GoogleGenAI, Modality, Type, StartSensitivity, EndSensitivity } = requir
 const { findNearby, prefetch, SPEC } = require("./places");
 const prompt = require("./voicePrompt");
 
+const MODEL = process.env.GEMINI_LIVE_MODEL || "gemini-4-live";
 const VOICES = { female: "Kore", male: "Charon" };
 const TOOLS = [{ functionDeclarations: [{
   name: "find_nearby_doctors",
@@ -53,14 +54,14 @@ module.exports = function attachVoice(server) {
 
     try {
       session = await ai.live.connect({
-        model: process.env.GEMINI_LIVE_MODEL || "gemini-2.5-flash-native-audio-preview-12-2025",
+        model: MODEL,
         config: {
           responseModalities: [Modality.AUDIO],
           systemInstruction: prompt,
           speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
           tools: TOOLS,
           ...(process.env.VOICE_DEBUG ? { outputAudioTranscription: {} } : {}),
-          thinkingConfig: { thinkingBudget: 0 }, // no hidden reasoning pass: biggest single latency saving
+          ...(/native-audio/.test(MODEL) ? { thinkingConfig: { thinkingBudget: 0 } } : {}), // 2.5 native-audio: no hidden reasoning pass; newer live models reject thinkingBudget
           realtimeInputConfig: { automaticActivityDetection: { // answer soon after the user stops talking
             startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH, endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_HIGH,
             prefixPaddingMs: 20, silenceDurationMs: 300 } },

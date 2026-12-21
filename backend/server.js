@@ -7,7 +7,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { OAuth2Client } = require("google-auth-library");
 const { pool, migrate, q } = require("./db");
-const { estimate } = require("./lib/cost");
+const { estimate, clearCostCache } = require("./lib/cost");
 const { respond, isEmergency } = require("./lib/assistant");
 const { summarize } = require("./lib/reports");
 
@@ -88,6 +88,7 @@ app.post("/api/bills", auth, wrap(async (req, res) => {
   const { treatmentId, tier, type, amount } = req.body || {};
   if (!(amount > 0 && amount < 1e8) || ![1, 2, 3].includes(+tier) || !["government", "private", "corporate"].includes(type)) return bad(res, "Invalid bill data");
   await q("INSERT INTO bill_reports(treatment_id,user_id,tier,hospital_type,amount) VALUES($1,$2,$3,$4,$5)", [treatmentId, req.user.id, tier, type, amount]);
+  clearCostCache();
   res.json({ ok: true });
 }));
 
@@ -131,35 +132,110 @@ app.get("/api/emergency", wrap(async (req, res) => {
 }));
 
 // ---------- compare + recommend ----------
-const WEIGHTS = { cost: 0.35, distance: 0.2, rating: 0.25, access: 0.2 };
-const norm = (v, min, max, invert) => (max === min ? 1 : invert ? (max - v) / (max - min) : (v - min) / (max - min));
+const WEIGHTS = { cost: 0.22, distance: 0.13, rating: 0.13, access: 0.1, outcomes: 0.25, experience: 0.1, reputation: 0.07 };
+const norm = (v, min, max, invert) => (max === min ? 0.5 : invert ? (max - v) / (max - min) : (v - min) / (max - min));
+const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+const ROOMS = ["general", "semi", "private", "icu"];
 
 app.post("/api/compare", wrap(async (req, res) => {
-  const { treatmentId, ids, city, lat, lng, room = "semi", weights = {} } = req.body || {};
+  const { treatmentId, ids, city, lat, lng, radiusKm, types, room = "semi", weights = {}, onlyBeds } = req.body || {};
   if (!treatmentId) return bad(res, "treatmentId required");
+  if (!ROOMS.includes(room)) return bad(res, "Invalid room type");
   const [t] = await q("SELECT * FROM treatments WHERE id=$1", [treatmentId]);
   if (!t) return bad(res, "Unknown treatment", 404);
   let rows = await search({ lat, lng, city, treatmentId, room });
   rows = rows.filter((h) => h.specialties.includes(t.specialty) && (t.category !== "diagnostic" || h.kind === "diagnostic" || h.kind === "hospital"));
+  if (Array.isArray(types) && types.length) rows = rows.filter((h) => types.includes(h.type));
+  if (radiusKm && lat != null) rows = rows.filter((h) => h.distance_km != null && h.distance_km <= +radiusKm);
   if (ids?.length) rows = rows.filter((h) => ids.includes(h.id));
-  if (!rows.length) return res.json({ treatment: t.name, results: [] });
+  // bed availability for the chosen room type; ICU needs an ICU
+  for (const h of rows) h.beds = h.beds_by_type?.[room] || { total: 0, free: 0 };
+  if (onlyBeds) rows = rows.filter((h) => h.beds.free > 0);
+  if (!rows.length) return res.json({ treatment: t.name, specialty: t.specialty, results: [] });
+
+  const idList = rows.map((h) => h.id);
+  const [stats, news] = await Promise.all([
+    q("SELECT * FROM hospital_stats WHERE specialty=$1 AND hospital_id = ANY($2)", [t.specialty, idList]),
+    q("SELECT hospital_id,title,summary,source,sentiment,published_at,url,is_mock FROM hospital_news WHERE hospital_id = ANY($1) ORDER BY published_at DESC", [idList]),
+  ]);
+  const sBy = Object.fromEntries(stats.map((x) => [x.hospital_id, x]));
+  const nBy = {}; for (const n of news) (nBy[n.hospital_id] ||= []).push(n);
+  for (const h of rows) { h.stats = sBy[h.id] ? Object.fromEntries(Object.entries(sBy[h.id]).map(([k, v]) => [k, typeof v === "string" && /^[\d.]+$/.test(v) ? +v : v])) : null; h.news = (nBy[h.id] || []).slice(0, 4); }
+
   const w = { ...WEIGHTS, ...weights };
   const sum = Object.values(w).reduce((a, b) => a + +b, 0) || 1;
   const costs = rows.map((h) => h.estimate.mid), dists = rows.map((h) => h.distance_km ?? 0);
-  const [cMin, cMax, dMin, dMax] = [Math.min(...costs), Math.max(...costs), Math.min(...dists), Math.max(...dists)];
+  const vols = rows.map((h) => h.stats?.annual_cases ?? 0), succ = rows.map((h) => h.stats?.success_rate ?? 0);
+  const [cMin, cMax, dMin, dMax, vMin, vMax, sMin, sMax] = [Math.min(...costs), Math.max(...costs), Math.min(...dists), Math.max(...dists), Math.min(...vols), Math.max(...vols), Math.min(...succ), Math.max(...succ)];
   const access = (h) => (h.emergency ? 0.4 : 0) + (h.accreditation ? 0.3 : 0) + Math.min(h.services.length, 6) / 6 * 0.3;
+  const cut60 = Date.now() - 60 * 864e5;
+  const repu = (h) => { const r = h.news.filter((n) => +new Date(n.published_at) > cut60); return Math.max(0, Math.min(1, 0.6 + 0.2 * r.filter((n) => n.sentiment === "positive").length - 0.3 * r.filter((n) => n.sentiment === "negative").length)); };
+
   const results = rows.map((h) => {
+    const st = h.stats;
     const parts = {
       cost: norm(h.estimate.mid, cMin, cMax, true), distance: lat != null ? norm(h.distance_km, dMin, dMax, true) : 0.5,
       rating: (h.rating - 3) / 2, access: access(h),
+      outcomes: st ? (norm(st.success_rate, sMin, sMax) * 0.7 + (1 - Math.min(1, (st.complication_rate + st.mortality_rate) / 25)) * 0.3) : 0.4,
+      experience: st ? norm(st.annual_cases, vMin, vMax) : 0.3, reputation: repu(h),
     };
-    const score = Object.keys(parts).reduce((s, k) => s + (w[k] / sum) * parts[k], 0);
-    const label = { cost: "lower estimated cost", distance: "closer to you", rating: "higher rating", access: "better facilities/accreditation" };
-    const top = Object.keys(parts).sort((a, b) => (w[b] / sum) * parts[b] - (w[a] / sum) * parts[a]).slice(0, 2);
-    return { ...h, score: +(score * 100).toFixed(0), parts, why: `Recommended mainly for ${label[top[0]]} and ${label[top[1]]}. Estimated ₹${h.estimate.low.toLocaleString("en-IN")}–₹${h.estimate.high.toLocaleString("en-IN")} (${h.type}).` };
+    const score = Object.keys(parts).reduce((s, k) => s + ((w[k] ?? 0) / sum) * parts[k], 0);
+    return { ...h, score: +(score * 100).toFixed(0), parts };
   }).sort((a, b) => b.score - a.score).slice(0, 10);
-  res.json({ treatment: t.name, weights: w, results });
+
+  // human-readable reasons, each compared to the average of the hospitals being compared
+  const A = { cost: avg(costs), succ: avg(succ), vol: avg(vols), dist: avg(dists) };
+  const money = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
+  const best = results[0];
+  results.forEach((h, i) => {
+    h.rank = i + 1; const st = h.stats, why = [];
+    if (st && st.success_rate >= A.succ + 1) why.push(`Success rate ${st.success_rate}% is ${(st.success_rate - A.succ).toFixed(1)} points above the average of ${A.succ.toFixed(1)}%`);
+    if (st && st.annual_cases >= A.vol * 1.15) why.push(`Handles about ${st.annual_cases} ${t.specialty} cases a year, more experienced than most`);
+    if (h.estimate.mid <= A.cost * 0.9) why.push(`Estimated cost ${money(h.estimate.mid)} is ${Math.round((1 - h.estimate.mid / A.cost) * 100)}% below the average`);
+    if (h.accreditation) why.push(`${h.accreditation} accredited`);
+    if (lat != null && h.distance_km != null && h.distance_km <= A.dist * 0.8) why.push(`Only ${h.distance_km} km away`);
+    if (!h.news.some((n) => n.sentiment === "negative" && +new Date(n.published_at) > cut60)) why.push("No negative news in the last 60 days");
+    const gaps = [];
+    if (i > 0) {
+      const b = best.stats, st2 = h.stats;
+      if (st2 && b && b.success_rate - st2.success_rate >= 1) gaps.push(`success rate is ${(b.success_rate - st2.success_rate).toFixed(1)} points lower than #1`);
+      if (h.estimate.mid > best.estimate.mid * 1.1) gaps.push(h.estimate.mid >= best.estimate.mid * 2 ? `costs ${(h.estimate.mid / best.estimate.mid).toFixed(1)}x as much as #1` : `costs ${Math.round((h.estimate.mid / best.estimate.mid - 1) * 100)}% more than #1`);
+      if (st2 && b && st2.annual_cases < b.annual_cases * 0.8) gaps.push("handles fewer cases than #1");
+      if (h.news.some((n) => n.sentiment === "negative" && +new Date(n.published_at) > cut60)) gaps.push("has recent negative news");
+    }
+    h.reasons = why.slice(0, 4); h.tradeoffs = gaps.slice(0, 3);
+    h.why = (i === 0 ? "Best overall: " : `Ranks #${i + 1}: `) + (h.reasons.slice(0, 2).join("; ") || "balanced across cost, rating and distance") + ".";
+  });
+  res.json({
+    treatment: t.name, specialty: t.specialty, room, weights: w, count: results.length, synthetic: true,
+    summary: { avg_cost: Math.round(A.cost), avg_success: +A.succ.toFixed(1), avg_cases: Math.round(A.vol), total_matching: rows.length },
+    results,
+  });
 }));
+
+// ---------- find my doctor (MOCK data for any location) ----------
+const mock = require("./lib/mockDoctors");
+const DEFAULT_LOC = { lat: 23.2599, lng: 77.4126, label: "Bhopal" };
+app.get("/api/find-doctors", wrap(async (req, res) => {
+  const p = req.query;
+  let loc;
+  if (p.lat != null && p.lng != null && Number.isFinite(+p.lat) && Number.isFinite(+p.lng)) loc = { lat: +p.lat, lng: +p.lng, label: p.place || "your location" };
+  else if (p.place) {
+    const [c] = await q("SELECT city,avg(lat) lat,avg(lng) lng FROM hospitals WHERE lower(city)=lower($1) GROUP BY city", [p.place.toString().trim()]);
+    if (c) loc = { lat: +c.lat, lng: +c.lng, label: c.city };
+    else {
+      const g = await Promise.race([require("./lib/places").geocode(p.place.toString()).catch(() => null), new Promise((r) => setTimeout(() => r(null), 4000))]);
+      loc = g ? { lat: g.lat, lng: g.lng, label: g.label } : null;
+    }
+  }
+  const located = !!loc;
+  loc ||= DEFAULT_LOC; // mock data works anywhere: fall back to Bhopal when the place cannot be found
+  const specialty = mock.SPECIALTIES.includes(p.specialty) ? p.specialty : null;
+  const type = mock.FAC_TYPES.includes(p.type) ? p.type : null;
+  const doctors = mock.generate({ ...loc, specialty, type, maxKm: p.maxKm, maxFee: p.maxFee, today: p.today === "1", sort: p.sort });
+  res.json({ mock: true, location: { ...loc, found: located || !p.place }, count: doctors.length, doctors, analytics: mock.analytics(doctors, loc.lat, loc.lng) });
+}));
+app.get("/api/find-doctors/options", (_, res) => res.json({ specialties: mock.SPECIALTIES, types: mock.FAC_TYPES }));
 
 // ---------- assistant ----------
 app.post("/api/assistant", wrap(async (req, res) => {

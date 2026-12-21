@@ -60,6 +60,7 @@ async function migrate() {
   await pool.query(SCHEMA);
   const { rows } = await pool.query("SELECT count(*)::int AS n FROM treatments");
   if (rows[0].n === 0) await require("./seed")(pool);
+  await require("./lib/insights")(pool); // idempotent: oncology data, extra cities, hospital stats and news
 }
 
 module.exports = { pool, migrate, q: (t, p) => pool.query(t, p).then((r) => r.rows) };

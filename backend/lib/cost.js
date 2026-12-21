@@ -6,7 +6,12 @@ const ROOM = { general: 0.85, semi: 1, private: 1.3, icu: 1.8 };
 const ROOM_SHARE_KEY = "Room & Nursing";
 
 // Learned correction: mean ln(actual / formula) from reported bills for the same tier+type (shrunk toward 0 for small n).
-async function calibration(tier, type) {
+// Small TTL cache: a comparison estimates dozens of hospitals and each used to cost 3 remote DB round trips.
+const cache = new Map();
+const cached = (key, fn) => { const hit = cache.get(key); if (hit && hit.exp > Date.now()) return hit.p; const p = fn(); cache.set(key, { p, exp: Date.now() + 30000 }); p.catch(() => cache.delete(key)); return p; };
+const clearCostCache = () => cache.clear();
+const calibration = (tier, type) => cached(`cal|${tier}|${type}`, () => calibrationQ(tier, type));
+async function calibrationQ(tier, type) {
   const rows = await q(
     `SELECT b.amount, t.base_cost FROM bill_reports b JOIN treatments t ON t.id=b.treatment_id WHERE b.tier=$1 AND b.hospital_type=$2`,
     [tier, type]);
@@ -18,7 +23,7 @@ async function calibration(tier, type) {
 }
 
 async function estimate({ treatmentId, tier = 2, type = "private", room = "semi", hospital }) {
-  const [t] = await q("SELECT * FROM treatments WHERE id=$1", [treatmentId]);
+  const [t] = await cached(`t|${treatmentId}`, () => q("SELECT * FROM treatments WHERE id=$1", [treatmentId]));
   if (!t) return null;
   tier = hospital ? hospital.tier : +tier;
   type = hospital ? hospital.type : type;
@@ -53,4 +58,4 @@ async function estimate({ treatmentId, tier = 2, type = "private", room = "semi"
   };
 }
 
-module.exports = { estimate, TIER, TYPE, ROOM };
+module.exports = { estimate, clearCostCache, TIER, TYPE, ROOM };

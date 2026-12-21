@@ -56,10 +56,12 @@ export default function AskAI() {
       mic.createMediaStreamSource(stream).connect(node);
       node.port.onmessage = (e) => {
         if (mutedRef.current || ws.readyState !== 1) return;
+        const a = new Int16Array(e.data); let pk = 0; for (let i = 0; i < a.length; i += 8) pk = Math.max(pk, Math.abs(a[i]));
+        if (pk > 1500) { r.current.lastLoud = performance.now(); r.current.timed = false; }
         ws.send(e.data);
       };
       ws.onmessage = (ev) => {
-        if (typeof ev.data !== "string") { play(ev.data); const now = performance.now(); if (now - lastLevel.current > 80) { lastLevel.current = now; setLevel(0.6); setTimeout(() => setLevel(0), 120); } return; }
+        if (typeof ev.data !== "string") { if (r.current.lastLoud && !r.current.timed) { r.current.timed = true; console.log(`[latency] you stopped -> Asha's first audio: ${Math.round(performance.now() - r.current.lastLoud)} ms`); } play(ev.data); const now = performance.now(); if (now - lastLevel.current > 80) { lastLevel.current = now; setLevel(0.6); setTimeout(() => setLevel(0), 120); } return; }
         const m = JSON.parse(ev.data);
         if (m.type === "ready") { setState("live"); sendLocation(ws); }
         else if (m.type === "places") { setFound(m); setSel(m.places[0] || null); }
