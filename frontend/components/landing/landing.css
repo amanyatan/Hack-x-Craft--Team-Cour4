@@ -70,10 +70,6 @@ html.lenis, html.lenis body { height: auto; }
 .ld-btn-line:hover { background: var(--ld-soft); box-shadow: inset 0 0 0 1.5px var(--ld-g3); }
 .ld-root .ld-btn-w { color: var(--ld-g3); background: #fff; box-shadow: 0 14px 30px -14px rgb(0 0 0 / .5); }
 .ld-btn-w .ld-arrow { background: var(--ld-g2); color: #fff; }
-.ld-eyebrow { display: inline-flex; align-items: center; gap: .55rem; padding: .38rem .85rem .38rem .7rem; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--ld-line); font-size: .8rem; font-weight: 600; color: var(--ld-g2); }
-.ld-eyebrow i { width: 8px; height: 8px; border-radius: 50%; background: var(--ld-g1); box-shadow: 0 0 0 4px var(--ld-mint); }
-.ld-eyebrow-d { background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22); color: #e8f5ec; }
-.ld-eyebrow-d i { background: #7fd3a0; box-shadow: 0 0 0 4px rgb(127 211 160 / .22); }
 .ld-h1, .ld-h2 { font-weight: 700; letter-spacing: -.035em; line-height: 1.04; }
 .ld-h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); text-wrap: balance; }
 .ld-lead { color: var(--ld-mut); font-size: clamp(1rem, 1.35vw, 1.18rem); max-width: 34rem; }

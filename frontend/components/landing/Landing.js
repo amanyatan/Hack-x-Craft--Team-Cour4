@@ -186,7 +186,6 @@ export default function Landing() {
         <section className="ld-hero" id="top">
           <div className="ld-wrap ld-hero-grid">
             <div className="ld-hero-copy">
-              <span className="ld-eyebrow ld-fade"><i />AI healthcare navigator for India</span>
               <h1 className="ld-h1">
                 <span className="ld-hl"><span>The right doctor.</span></span>
                 <span className="ld-hl"><span className="ld-g">The likely cost.</span></span>
@@ -234,7 +233,6 @@ export default function Landing() {
         <section className="ld-hs" id="how">
           <div className="ld-hs-track">
             <div className="ld-hs-intro">
-              <span className="ld-eyebrow"><i />How it works</span>
               <h2 className="ld-h2">From the first symptom to a budgeted plan.</h2>
               <p className="ld-lead">One workflow, four steps. Keep scrolling and the story slides across.</p>
               <span className="ld-hint">Scroll <ArrowRight size={16} /></span>
@@ -261,7 +259,6 @@ export default function Landing() {
         <section className="ld-sec" id="features">
           <div className="ld-wrap">
             <div className="ld-head" data-rv>
-              <span className="ld-eyebrow"><i />Features</span>
               <h2 className="ld-h2">Everything between &ldquo;I feel unwell&rdquo; and &ldquo;I know what to expect&rdquo;.</h2>
             </div>
             <div className="ld-bento" data-rvs>
@@ -295,7 +292,6 @@ export default function Landing() {
         <section className="ld-sec ld-sec-alt" id="cost">
           <div className="ld-wrap ld-cost">
             <div className="ld-cost-copy" data-rv>
-              <span className="ld-eyebrow"><i />Cost transparency</span>
               <h2 className="ld-h2">See the likely cost before you step in.</h2>
               <p className="ld-lead">Price is the hardest thing to see in a Tier 2 or Tier 3 city. NuroCare turns it into a range you can plan around.</p>
               <ul className="ld-checks">
@@ -327,7 +323,6 @@ export default function Landing() {
           <div className="ld-wrap">
             <div className="ld-safe" data-rv>
               <div className="ld-safe-top">
-                <span className="ld-eyebrow ld-eyebrow-d"><i />Responsible by design</span>
                 <h2 className="ld-h2">A navigation aid, not a doctor.</h2>
               </div>
               <div className="ld-stats">
@@ -348,7 +343,7 @@ export default function Landing() {
         {/* ---------- faq ---------- */}
         <section className="ld-sec ld-faq-sec">
           <div className="ld-wrap ld-faq">
-            <div data-rv><span className="ld-eyebrow"><i />Good to know</span><h2 className="ld-h2">Questions, answered.</h2></div>
+            <div data-rv><h2 className="ld-h2">Questions, answered.</h2></div>
             <div data-rvs>
               {FAQ.map(([q, a]) => <details key={q}><summary>{q}<i className="ld-pm" /></summary><p>{a}</p></details>)}
             </div>
