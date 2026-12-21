@@ -1,11 +1,13 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { MapPin, Phone, Navigation, Trophy, TrendingUp, Newspaper, AlertTriangle, BedDouble, SlidersHorizontal, Crosshair } from "lucide-react";
+import { MapPin, Phone, Navigation, Trophy, TrendingUp, Newspaper, AlertTriangle, BedDouble, SlidersHorizontal, Crosshair, Wallet, Medal, Clock3, Scale, Stethoscope, Globe2, Building2, Check } from "lucide-react";
+import LiveLocation from "@/components/LiveLocation";
 import { api, inr, locate } from "@/lib/api";
 import { typePill, gmaps } from "@/components/Facility";
 import Select from "@/components/Select";
 import Range from "@/components/Range";
 
+const PRIORITY = { balanced: [Scale, "A bit of everything", "Good all-round choice"], outcomes: [Medal, "Best results", "Highest chance of a good outcome"], cost: [Wallet, "Lowest cost", "Spend as little as possible"], near: [Navigation, "Closest to me", "Shortest travel"], exp: [Stethoscope, "Most experienced", "Does this treatment often"] };
 const PRESETS = {
   balanced: ["Balanced", { cost: 22, distance: 13, rating: 13, access: 10, outcomes: 25, experience: 10, reputation: 7 }],
   outcomes: ["Best outcomes", { cost: 8, distance: 5, rating: 12, access: 10, outcomes: 45, experience: 15, reputation: 5 }],
@@ -78,6 +80,48 @@ function ScoreBreakdown({ items, w }) {
 const sentPill = { positive: ["ok", "Positive"], negative: ["high", "Negative"], neutral: ["", "Neutral"] };
 const ago = (d) => { const n = Math.max(0, Math.round((Date.now() - +new Date(d)) / 864e5)); return n === 0 ? "today" : n === 1 ? "1 day ago" : `${n} days ago`; };
 
+// a plain-language "our top pick" card
+function BestPick({ h, room, n }) {
+  const st = h.stats;
+  return (
+    <div className="card cp-best">
+      <span className="pill" style={{ background: "#d4a017", color: "#fff" }}><Trophy size={11} style={{ verticalAlign: "-1px" }} /> Our top pick</span>
+      <h2 style={{ margin: ".4rem 0 .2rem" }}>{h.name.replace(" (demo)", "")}</h2>
+      <p className="muted small" style={{ margin: 0 }}>{[h.type, h.city, h.distance_km != null ? `${h.distance_km} km from you` : null].filter(Boolean).join(" · ")}</p>
+      <div className="cp-facts">
+        <div><span>Likely cost</span><b>{inr(h.estimate.low)} – {inr(h.estimate.high)}</b></div>
+        <div><span>Success rate</span><b>{st ? `${st.success_rate}%` : "n/a"}</b></div>
+        <div><span>Cases per year</span><b>{st ? st.annual_cases : "n/a"}</b></div>
+        <div><span>Free {room} beds</span><b>{h.beds.free} of {h.beds.total}</b></div>
+      </div>
+      <p style={{ margin: ".2rem 0 .3rem", fontWeight: 600 }}>Why it came first out of {n} hospitals</p>
+      <ul className="cp-why">{h.reasons.slice(0, 3).map((r, i) => <li key={i}><Check size={15} />{r}</li>)}</ul>
+      <div className="row" style={{ marginTop: ".6rem" }}>
+        <a className="btn sm" href={gmaps(h)} target="_blank" rel="noreferrer"><Navigation size={13} style={{ verticalAlign: "-2px" }} /> Directions</a>
+        {h.phone && <a className="btn sm ghost" href={`tel:${h.phone}`}><Phone size={13} style={{ verticalAlign: "-2px" }} /> Call</a>}
+      </div>
+    </div>);
+}
+
+// the top three side by side; the best value in each row is marked
+function SideBySide({ items, room }) {
+  const rows = [
+    ["Likely cost", "what you may pay in total", (h) => h.estimate.mid, (h) => `${inr(h.estimate.low)} – ${inr(h.estimate.high)}`, "min"],
+    ["Success rate", "patients with a good result", (h) => h.stats?.success_rate ?? -1, (h) => (h.stats ? `${h.stats.success_rate}%` : "n/a"), "max"],
+    ["Cases per year", "how often they do this treatment", (h) => h.stats?.annual_cases ?? -1, (h) => h.stats?.annual_cases ?? "n/a", "max"],
+    ["Distance", "from your location", (h) => h.distance_km ?? 1e9, (h) => (h.distance_km != null ? `${h.distance_km} km` : "n/a"), "min"],
+    [`Free ${room} beds`, "right now (indicative)", (h) => h.beds.free, (h) => `${h.beds.free} of ${h.beds.total}`, "max"],
+    ["Rating", "from patients", (h) => h.rating ?? -1, (h) => (h.rating ? `⭐ ${h.rating}` : "n/a"), "max"],
+  ];
+  return (
+    <div className="card" style={{ overflowX: "auto" }}>
+      <b>Top 3 side by side</b><div className="small muted">The best value in each row is highlighted.</div>
+      <table className="cp-table"><thead><tr><th></th>{items.map((h) => <th key={h.id}>#{h.rank} {short(h.name)}</th>)}</tr></thead>
+        <tbody>{rows.map(([l, d, val, fmt, best]) => { const vs = items.map(val), target = best === "min" ? Math.min(...vs) : Math.max(...vs); return (
+          <tr key={l}><td><b>{l}</b><div className="small muted">{d}</div></td>{items.map((h, i) => <td key={h.id} className={vs[i] === target && target !== -1 && target !== 1e9 ? "best" : ""}>{fmt(h)}</td>)}</tr>); })}</tbody></table>
+    </div>);
+}
+
 function News({ list }) {
   if (!list?.length) return <p className="small muted">No recent news found.</p>;
   return list.map((n, i) => (
@@ -149,7 +193,7 @@ export default function Compare() {
   const [err, setErr] = useState("");
   const [tab, setTab] = useState("rank");
 
-  useEffect(() => { api("/treatments").then(setList).catch(() => {}); api("/cities").then(setCities).catch(() => {}); }, []);
+  useEffect(() => { api("/treatments").then(setList).catch(() => {}); api("/cities").then(setCities).catch(() => {}); const t = +new URLSearchParams(window.location.search).get("t"); if (t) setTid(t); }, []);
   const choose = (p) => { setPreset(p); setW(PRESETS[p][1]); };
   const tname = useMemo(() => list.find((t) => t.id === tid)?.name, [list, tid]);
 
@@ -172,54 +216,64 @@ export default function Compare() {
 
   return (<>
     <h1>Compare hospitals</h1>
-    <p className="muted">Pick a treatment, set your filters, and see the best hospitals ranked with the reasons, outcome analytics and recent news. Cancer, heart, knee, delivery and more.</p>
+    <p className="muted">Find the best hospital for your treatment in three quick steps. We rank hospitals by cost, results, distance and more, and tell you why.</p>
 
-    <div className="card">
-      <label>What treatment do you need?</label>
-      <div className="row" style={{ alignItems: "center" }}>
-        <Select style={{ flex: 3 }} value={tid || ""} onChange={(e) => setTid(+e.target.value || null)}>
-          <option value="">Choose a treatment, surgery or test…</option>
-          {Object.entries(list.reduce((a, t) => ((a[t.specialty] ||= []).push(t), a), {})).map(([sp, ts]) => <optgroup key={sp} label={sp}>{ts.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>)}
-        </Select>
+    <section className="card cp-step">
+      <h2><span>1</span> What treatment do you need?</h2>
+      <Select value={tid || ""} onChange={(e) => setTid(+e.target.value || null)}>
+        <option value="">Choose a treatment, surgery or test…</option>
+        {Object.entries(list.reduce((a, t) => ((a[t.specialty] ||= []).push(t), a), {})).map(([sp, ts]) => <optgroup key={sp} label={sp}>{ts.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>)}
+      </Select>
+      <div className="cp-chips"><span className="small muted">Common:</span>{QUICK.map(([l, re]) => <button key={l} type="button" className="chip" onClick={() => setTid(list.find((t) => re.test(t.name))?.id || null)}>{l}</button>)}</div>
+    </section>
+
+    <section className="card cp-step">
+      <h2><span>2</span> Where should we look?</h2>
+      <div className="cp-tiles">
+        {[["me", Crosshair, "Near me", "Hospitals around where you are"], ["city", Building2, "In a city", "Pick a city yourself"], ["all", Globe2, "Anywhere in India", "Best hospitals, any distance"]].map(([k, Icon, t, d]) => (
+          <button key={k} type="button" className={`cp-tile ${where === k ? "on" : ""}`} onClick={() => setWhere(k)}><Icon size={22} /><b>{t}</b><small>{d}</small></button>))}
       </div>
-      <div style={{ marginTop: ".4rem" }}>{QUICK.map(([l, re]) => <button key={l} className="btn sm ghost" style={{ margin: ".15rem .25rem .15rem 0" }} onClick={() => setTid(list.find((t) => re.test(t.name))?.id || null)}>{l}</button>)}</div>
+      {where === "me" && <div className="cp-where">
+        <LiveLocation map onFix={(f) => setPos({ lat: f.lat, lng: f.lng })} />
+        <div className="small" style={{ marginTop: ".6rem" }}>Search within <Select style={{ width: "auto", display: "inline-block", minWidth: 110 }} value={radius} onChange={(e) => setRadius(+e.target.value)}>{[10, 25, 50, 100, 200].map((k) => <option key={k} value={k}>{k} km</option>)}</Select> of this spot.
+          {!pos && <span className="muted"> No location yet? Tap &quot;Use my location&quot;, or we will ask when you press Show hospitals.</span>}</div>
+      </div>}
+      {where === "city" && <div className="cp-where"><Select value={city} onChange={(e) => setCity(e.target.value)}><option value="">Select a city…</option>{cities.map((c) => <option key={c.city}>{c.city}</option>)}</Select></div>}
+    </section>
 
-      <div className="grid g3 mt">
-        <div>
-          <label>Location</label>
-          <Select value={where} onChange={(e) => setWhere(e.target.value)}>
-            <option value="me">Near my location</option><option value="city">A city I choose</option><option value="all">Anywhere in India</option>
-          </Select>
-          {where === "me" && <div className="small" style={{ marginTop: ".3rem" }}><Crosshair size={12} style={{ verticalAlign: "-1px" }} /> Within <Select style={{ width: "auto", display: "inline" }} value={radius} onChange={(e) => setRadius(+e.target.value)}>{[5, 10, 25, 50, 100, 300].map((r) => <option key={r} value={r}>{r} km</option>)}</Select> {pos && <span className="pill ok">located</span>}</div>}
-          {where === "city" && <Select style={{ marginTop: ".3rem" }} value={city} onChange={(e) => setCity(e.target.value)}><option value="">Select city…</option>{cities.map((c) => <option key={c.city}>{c.city}</option>)}</Select>}
-        </div>
-        <div>
-          <label>Hospital type</label>
-          {[["government", "Government"], ["private", "Private"], ["corporate", "Corporate chain"]].map(([k, l]) => (
-            <label key={k} style={{ display: "flex", gap: ".4rem", alignItems: "center", fontWeight: 400 }}><input type="checkbox" style={{ width: "auto" }} checked={types.includes(k)} onChange={() => toggleType(k)} /> {l}</label>))}
-        </div>
-        <div>
-          <label>Bed type</label>
-          <Select value={room} onChange={(e) => setRoom(e.target.value)}>{ROOMS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
-          <label style={{ display: "flex", gap: ".4rem", alignItems: "center", fontWeight: 400, marginTop: ".4rem" }}><input type="checkbox" style={{ width: "auto" }} checked={onlyBeds} onChange={(e) => setOnlyBeds(e.target.checked)} /> Only hospitals with free beds</label>
-        </div>
+    <section className="card cp-step">
+      <h2><span>3</span> What matters most to you?</h2>
+      <div className="cp-tiles five">
+        {Object.entries(PRIORITY).map(([k, [Icon, t, d]]) => <button key={k} type="button" className={`cp-tile ${preset === k ? "on" : ""}`} onClick={() => choose(k)}><Icon size={22} /><b>{t}</b><small>{d}</small></button>)}
       </div>
+      <details className="cp-more"><summary><SlidersHorizontal size={14} style={{ verticalAlign: "-2px" }} /> More options (hospital type, bed type, fine-tune)</summary>
+        <div className="grid g3 mt">
+          <div><label>Hospital type</label>
+            {[["government", "Government"], ["private", "Private"], ["corporate", "Corporate chain"]].map(([k, l]) => (
+              <label key={k} style={{ display: "flex", gap: ".4rem", alignItems: "center", fontWeight: 400 }}><input type="checkbox" style={{ width: "auto" }} checked={types.includes(k)} onChange={() => toggleType(k)} /> {l}</label>))}</div>
+          <div><label>Bed type</label><Select value={room} onChange={(e) => setRoom(e.target.value)}>{ROOMS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+            <label style={{ display: "flex", gap: ".4rem", alignItems: "center", fontWeight: 400, marginTop: ".4rem" }}><input type="checkbox" style={{ width: "auto" }} checked={onlyBeds} onChange={(e) => setOnlyBeds(e.target.checked)} /> Only hospitals with a free bed</label></div>
+        </div>
+        <p className="small muted mt">Fine-tune how much each thing counts:</p>
+        <div className="grid g3">{Object.keys(WLABEL).map((k) => <div key={k}><label>{WLABEL[k]}: {w[k]}</label><Range value={w[k]} onChange={(e) => { setPreset(""); setW({ ...w, [k]: +e.target.value }); }} /></div>)}</div>
+      </details>
+    </section>
 
-      <label className="mt" style={{ display: "block" }}>What matters most to you?</label>
-      <div>{Object.entries(PRESETS).map(([k, [l]]) => <button key={k} className={`btn sm ${preset === k ? "" : "ghost"}`} style={{ margin: ".15rem .3rem .15rem 0" }} onClick={() => choose(k)}>{l}</button>)}
-        <button className="btn sm ghost" onClick={() => setAdv(!adv)}><SlidersHorizontal size={13} style={{ verticalAlign: "-2px" }} /> Fine-tune</button></div>
-      {adv && <div className="grid g3 mt">{Object.keys(WLABEL).map((k) => <div key={k}><label>{WLABEL[k]}: {w[k]}</label><Range value={w[k]} onChange={(e) => { setPreset(""); setW({ ...w, [k]: +e.target.value }); }} /></div>)}</div>}
-
-      <div className="row mt"><button className="btn" onClick={go} disabled={!ready || busy}>{busy ? "Comparing…" : "Compare hospitals"}</button></div>
-      {err && <p className="err">{err}</p>}
-    </div>
+    <div className="cp-go"><button className="btn" onClick={go} disabled={!ready || busy}>{busy ? "Comparing…" : "Show the best hospitals"}</button>
+      {!ready && <span className="small muted">{!tid ? "Choose a treatment first." : where === "city" && !city ? "Choose a city." : "Pick at least one hospital type under More options."}</span>}</div>
+    {err && <p className="err">{err}</p>}
 
     {res && !R.length && <p className="mt muted">No hospitals match these filters. Try a larger radius, more hospital types, or another city.</p>}
 
     {R.length > 0 && <>
       <p className="small muted mt"><b>{res.summary.total_matching}</b> hospitals for <b>{tname || res.treatment}</b> · average cost <b>{inr(res.summary.avg_cost)}</b> · average success rate <b>{res.summary.avg_success}%</b>. Costs are indicative. <b>Outcome stats and news are demo data</b> until real sources are connected.</p>
 
+      <BestPick h={R[0]} room={room} n={R.length} />
+      {top3.length > 1 && <div className="mt"><SideBySide items={top3} room={room} /></div>}
+      <h2 className="mt">The top {top3.length} in detail</h2>
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(290px,1fr))" }}>{top3.map((h) => <HospitalCard key={h.id} h={h} room={room} lat={pos?.lat} />)}</div>
+      <h2 className="mt">Go deeper</h2>
+      <p className="small muted" style={{ margin: 0 }}>Ranking explained, outcomes over time, costs and beds, and recent news.</p>
 
       <div className="row seg mt">
         {[["rank", "Ranking", Trophy], ["out", "Outcomes", TrendingUp], ["cost", "Cost and beds", BedDouble], ["news", "News", Newspaper]].map(([k, l, Icon]) => (

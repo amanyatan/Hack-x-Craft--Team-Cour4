@@ -338,6 +338,45 @@ app.post("/api/reminders/test", auth, wrap(async (req, res) => {
   out?.ok ? res.json({ ok: true }) : bad(res, out?.error || "Could not place the call", 502);
 }));
 
+// ---------- safety check-in calls (user, then emergency contact) ----------
+const CHK = require("./lib/checkin");
+const RELATIONS = ["Parent", "Spouse", "Son or daughter", "Brother or sister", "Relative", "Friend", "Neighbour"];
+app.get("/api/checkin", auth, wrap(async (req, res) => {
+  const [settings] = await q("SELECT enabled,phone,language,interval_hours,first_time,contact_name,contact_relation,contact_phone,consent_at,contact_consent_at FROM checkin_settings WHERE user_id=$1", [req.user.id]);
+  const rows = await q("SELECT language FROM voice_agents WHERE language LIKE 'checkin:%'");
+  const ready = rows.map((r) => r.language.slice(8)).filter((l) => REM_LANGS[l]);
+  const both = [];
+  for (const l of ready) if ((await q("SELECT 1 FROM voice_agents WHERE language=$1", [`contact:${l}`])).length) both.push(l);
+  const runs = await q(`SELECT r.id, r.slot_date::text AS date, r.slot_time AS time, r.state, r.attempts, r.contact_attempts, r.created_at,
+      COALESCE((SELECT json_agg(json_build_object('kind',c.kind,'n',c.attempt_no,'status',c.status,'at',c.placed_at) ORDER BY c.id) FROM checkin_calls c WHERE c.run_id=r.id),'[]') AS calls
+    FROM checkin_runs r WHERE r.user_id=$1 ORDER BY r.id DESC LIMIT 12`, [req.user.id]);
+  res.json({ settings: settings || null, ready: both, languages: Object.fromEntries(both.map((l) => [l, { name: REM_LANGS[l].name, native: REM_LANGS[l].native }])), relations: RELATIONS, runs, max_tries: CHK.MAX_TRIES, retry_gap_min: CHK.RETRY_GAP_MIN });
+}));
+app.put("/api/checkin", auth, wrap(async (req, res) => {
+  const b = req.body || {}, phone = REM.normPhone(b.phone), language = REM_LANGS[b.language] ? b.language : null;
+  const interval = +b.interval_hours === 12 ? 12 : 24, first = REM.hhmm.test(b.first_time || "") ? b.first_time : null;
+  const enabled = !!b.enabled;
+  if (!phone) return bad(res, "Enter a valid 10-digit Indian mobile number for the check-in calls");
+  if (!language) return bad(res, "Choose a language");
+  if (!first) return bad(res, "Choose the time of the first call");
+  const cphone = b.contact_phone ? REM.normPhone(b.contact_phone) : null;
+  if (b.contact_phone && !cphone) return bad(res, "Enter a valid 10-digit mobile number for the emergency contact");
+  const cname = String(b.contact_name || "").trim().slice(0, 60), crel = RELATIONS.includes(b.contact_relation) ? b.contact_relation : null;
+  if (cphone && (!cname || !crel)) return bad(res, "Add the contact's name and how they are related to you");
+  if (cphone && cphone === phone) return bad(res, "The emergency contact must be a different number from yours");
+  if (enabled && !b.consent) return bad(res, "Please agree to receive check-in calls");
+  if (enabled && cphone && !b.contact_consent) return bad(res, "Please confirm that your emergency contact knows and agrees to be called");
+  if (enabled && !(await q("SELECT 1 FROM voice_agents WHERE language=$1", [`checkin:${language}`])).length) return bad(res, "The check-in agent for this language is not ready yet", 503);
+  await q(`INSERT INTO checkin_settings(user_id,enabled,phone,language,interval_hours,first_time,contact_name,contact_relation,contact_phone,consent_at,contact_consent_at,updated_at)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,CASE WHEN $10 THEN now() END,CASE WHEN $11 THEN now() END,now())
+    ON CONFLICT (user_id) DO UPDATE SET enabled=$2,phone=$3,language=$4,interval_hours=$5,first_time=$6,contact_name=$7,contact_relation=$8,contact_phone=$9,
+      consent_at=CASE WHEN $10 THEN COALESCE(checkin_settings.consent_at,now()) ELSE checkin_settings.consent_at END,
+      contact_consent_at=CASE WHEN $9 IS NULL THEN NULL WHEN $11 THEN COALESCE(checkin_settings.contact_consent_at,now()) ELSE checkin_settings.contact_consent_at END, updated_at=now()`,
+  [req.user.id, enabled, phone, language, interval, first, cname || null, crel, cphone, !!b.consent, !!b.contact_consent]);
+  res.json({ ok: true });
+}));
+app.post("/api/checkin/test", auth, wrap(async (req, res) => { try { await CHK.testCall(req.user.id); res.json({ ok: true }); } catch (e) { bad(res, e.message, e.status || 500); } }));
+
 // ---------- dashboard analytics (one call for every chart on the home screen) ----------
 app.get("/api/dashboard", auth, wrap(async (req, res) => {
   const uid = req.user.id, { date } = REM.nowIst(), month = date.slice(0, 7);
@@ -516,25 +555,39 @@ app.delete("/api/voice-sessions/:id", auth, wrap(async (req, res) => { await q("
 app.delete("/api/reports/:id", auth, wrap(async (req, res) => { await q("DELETE FROM reports WHERE id=$1 AND user_id=$2", [req.params.id, req.user.id]); res.json({ ok: true }); }));
 app.get("/api/report-languages", (_, res) => res.json(RAI.LANGS));
 
+// turns coordinates into a place name for the profile page (OpenStreetMap Nominatim; the coordinates are not stored by this route)
+app.get("/api/geo/reverse", auth, wrap(async (req, res) => {
+  const lat = +req.query.lat, lng = +req.query.lng;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return bad(res, "Invalid location");
+  const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&addressdetails=1&accept-language=en&lat=${lat}&lon=${lng}`, { headers: { "User-Agent": "NuroCare/1.0 (health navigation app)" }, signal: AbortSignal.timeout(10000) });
+  if (!r.ok) return bad(res, "Could not look up this place right now", 502);
+  const j = await r.json(), a = j.address || {};
+  const city = a.city || a.town || a.village || a.municipality || a.county || a.state_district || "";
+  res.json({ label: j.display_name || "", city, area: a.suburb || a.neighbourhood || a.road || "", district: a.state_district || a.county || "", state: a.state || "", postcode: a.postcode || "" });
+}));
+
 // ---------- profile (consent-gated) + privacy ----------
 app.get("/api/profile", auth, wrap(async (req, res) => res.json((await q("SELECT * FROM profiles WHERE user_id=$1", [req.user.id]))[0] || { consent: false })));
 app.put("/api/profile", auth, wrap(async (req, res) => {
   const { age, gender, city, conditions, allergies, consent } = req.body || {};
+  const lat = Number.isFinite(+req.body?.latitude) && req.body?.latitude !== "" && req.body?.latitude != null ? +req.body.latitude : null, lng = Number.isFinite(+req.body?.longitude) && req.body?.longitude !== "" && req.body?.longitude != null ? +req.body.longitude : null;
+  const geoOk = lat != null && lng != null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
   if (!consent) {
     await q("DELETE FROM profiles WHERE user_id=$1", [req.user.id]);
     return res.json({ consent: false, note: "Consent not given: health profile data was not stored." });
   }
   const [p] = await q(
-    `INSERT INTO profiles(user_id,age,gender,city,conditions,allergies,consent,consent_at) VALUES($1,$2,$3,$4,$5,$6,true,now())
-     ON CONFLICT(user_id) DO UPDATE SET age=$2,gender=$3,city=$4,conditions=$5,allergies=$6,consent=true,updated_at=now() RETURNING *`,
-    [req.user.id, +age || null, gender || null, city || null, (conditions || "").slice(0, 500), (allergies || "").slice(0, 500)]);
+    `INSERT INTO profiles(user_id,age,gender,city,conditions,allergies,consent,consent_at,latitude,longitude,location_label,location_at) VALUES($1,$2,$3,$4,$5,$6,true,now(),$7,$8,$9,CASE WHEN $7::float8 IS NOT NULL THEN now() END)
+     ON CONFLICT(user_id) DO UPDATE SET age=$2,gender=$3,city=$4,conditions=$5,allergies=$6,consent=true,updated_at=now(),latitude=$7,longitude=$8,location_label=$9,
+       location_at=CASE WHEN $7::float8 IS NULL THEN NULL WHEN profiles.latitude IS DISTINCT FROM $7 OR profiles.longitude IS DISTINCT FROM $8 THEN now() ELSE profiles.location_at END RETURNING *`,
+    [req.user.id, +age || null, gender || null, city || null, (conditions || "").slice(0, 500), (allergies || "").slice(0, 500), geoOk ? lat : null, geoOk ? lng : null, geoOk ? String(req.body.location_label || "").slice(0, 200) || null : null]);
   res.json(p);
 }));
 app.get("/api/me/export", auth, wrap(async (req, res) => {
   const id = req.user.id;
   res.json({
     user: (await q("SELECT id,email,name,role,created_at FROM users WHERE id=$1", [id]))[0], profile: (await q("SELECT * FROM profiles WHERE user_id=$1", [id]))[0] || null,
-    plans: await q("SELECT * FROM plans WHERE user_id=$1", [id]), appointments: await q("SELECT * FROM appointments WHERE user_id=$1", [id]), expenses: await q("SELECT * FROM expenses WHERE user_id=$1", [id]), monthly_budgets: await q("SELECT * FROM monthly_budgets WHERE user_id=$1", [id]), test_plan: await q("SELECT * FROM test_plans WHERE user_id=$1", [id]), reports: await q("SELECT id,filename,report_date,summary,created_at FROM reports WHERE user_id=$1", [id]), report_comparisons: await q("SELECT id,newer_id,older_id,language,result,created_at FROM report_comparisons WHERE user_id=$1", [id]), voice_sessions: await q("SELECT id,kind,report_id,compare_id,language,guide,transcript,started_at,ended_at FROM voice_sessions WHERE user_id=$1", [id]), reminders: await q("SELECT phone,language,times,enabled,consent_at FROM med_reminders WHERE user_id=$1", [id]), reports: await q("SELECT * FROM reports WHERE user_id=$1", [id]), chats: await q("SELECT * FROM chat_messages WHERE user_id=$1", [id]),
+    plans: await q("SELECT * FROM plans WHERE user_id=$1", [id]), appointments: await q("SELECT * FROM appointments WHERE user_id=$1", [id]), expenses: await q("SELECT * FROM expenses WHERE user_id=$1", [id]), monthly_budgets: await q("SELECT * FROM monthly_budgets WHERE user_id=$1", [id]), test_plan: await q("SELECT * FROM test_plans WHERE user_id=$1", [id]), checkin: (await q("SELECT enabled,phone,language,interval_hours,first_time,contact_name,contact_relation,contact_phone,consent_at,contact_consent_at FROM checkin_settings WHERE user_id=$1", [id]))[0] || null, checkin_runs: await q("SELECT slot_date,slot_time,state,attempts,contact_attempts,created_at FROM checkin_runs WHERE user_id=$1", [id]), reports: await q("SELECT id,filename,report_date,summary,created_at FROM reports WHERE user_id=$1", [id]), report_comparisons: await q("SELECT id,newer_id,older_id,language,result,created_at FROM report_comparisons WHERE user_id=$1", [id]), voice_sessions: await q("SELECT id,kind,report_id,compare_id,language,guide,transcript,started_at,ended_at FROM voice_sessions WHERE user_id=$1", [id]), reminders: await q("SELECT phone,language,times,enabled,consent_at FROM med_reminders WHERE user_id=$1", [id]), reports: await q("SELECT * FROM reports WHERE user_id=$1", [id]), chats: await q("SELECT * FROM chat_messages WHERE user_id=$1", [id]),
   });
 }));
 app.delete("/api/me", auth, wrap(async (req, res) => { await q("DELETE FROM users WHERE id=$1", [req.user.id]); res.json({ ok: true }); }));
@@ -636,4 +689,4 @@ app.use((req, res) => bad(res, "Not found", 404));
 app.use((err, req, res, _next) => { console.error(err); bad(res, "Server error", 500); });
 
 const port = process.env.PORT || 5000;
-migrate().then(() => { const s = app.listen(port, () => console.log(`Backend running on :${port}`)); require("./lib/voice")(s); require("./lib/reminders").startScheduler(); }).catch((e) => { console.error("Startup failed:", e.message); process.exit(1); });
+migrate().then(() => { const s = app.listen(port, () => console.log(`Backend running on :${port}`)); require("./lib/voice")(s); require("./lib/reminders").startScheduler(); require("./lib/checkin").startScheduler(); }).catch((e) => { console.error("Startup failed:", e.message); process.exit(1); });

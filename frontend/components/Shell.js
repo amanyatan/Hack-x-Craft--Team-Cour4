@@ -11,11 +11,11 @@ import Nav from "./Nav";
 
 // Dashboard first, then grouped by what the user is doing. Order = priority.
 const GROUPS = [
-  ["Menu", [["/dashboard", "Dashboard", LayoutDashboard]]],
+  ["Menu", [["/dashboard", "Dashboard", LayoutDashboard], ["/emergency", "Emergency", Siren]]],
   ["Care", [["/ask-ai", "AI Voice Assistant", Sparkles], ["/find-doctor", "Find a Doctor", Stethoscope], ["/appointments", "Appointments", CalendarCheck]]],
   ["My health", [["/reports", "Report Explainer", FileText], ["/reports/history", "Past reports", History], ["/expenses", "Medical Expenses", Wallet], ["/tests", "Lab Tests & Budget", FlaskConical], ["/reminders", "Medicine Reminders", Pill]]],
   ["Compare & plan", [["/compare", "Hospital Comparison", Scale], ["/estimate", "Cost Estimator", IndianRupee], ["/hospitals", "Hospital Directory", MapPin], ["/plans", "Care Plans", ClipboardList], ["/verify", "Verify a Quote", ShieldCheck], ["/assistant", "Text Assistant", MessageSquare]]],
-  ["General", [["/emergency", "Emergency", Siren], ["/profile", "Profile & privacy", UserRound]]],
+  ["General", [["/profile", "Profile & privacy", UserRound]]],
 ];
 const PHONE_MAIN = [["/dashboard", "Dashboard", LayoutDashboard], ["/ask-ai", "Voice", Sparkles], ["/expenses", "Expenses", Wallet]];
 
