@@ -7,7 +7,7 @@ const VALUES = [
   [Stethoscope, "Guidance, not diagnosis", "We tell you which kind of doctor to see and when to rush to an emergency. We never name a disease as the cause and never suggest medicines."],
   [Heart, "Cost you can plan around", "Treatment prices are hard to see before you go. We show a range with its source and the likely extras, so there are no surprises at the counter."],
   [Languages, "Your language, your voice", "Healthcare should not need good English or good typing. You can speak, listen and read in the language you are comfortable with."],
-  [Lock, "Your data, your control", "Health data is stored only with your consent. You can export everything or delete your account at any time."],
+  [Lock, "Your data, your control", "Health data is stored only with your consent. You can delete your reports and your profile details at any time."],
 ];
 const STEPS = [
   ["Tell us what is wrong", "Speak or type. The assistant maps symptoms to a specialty and flags emergencies instantly."],

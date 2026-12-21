@@ -34,7 +34,7 @@ const FAQ = [
   ["Is this a diagnosis?", "No. NuroCare suggests which kind of specialist to see and flags emergencies. It never diagnoses and does not replace a doctor."],
   ["Where do the cost figures come from?", "Estimates are indicative ranges, each labelled with its confidence and data source. The current build runs on synthetic demo data, so treat figures as examples."],
   ["Who is it for?", "Patients in Tier 2 and Tier 3 India, where price and choice are hardest to see, and administrators who keep facility data fresh."],
-  ["What happens to my health data?", "It is stored only with your consent, and you can export or delete it at any time."],
+  ["What happens to my health data?", "It is stored only with your consent, and you can delete your reports and profile details at any time."],
 ];
 
 // The text that slides over the hero: "Your health, our priority" with the NuroCare logo as an inline tile and a circle that opens onto "How it works".
@@ -286,7 +286,7 @@ export default function Landing() {
             <ul>
               <li><Stethoscope size={20} /><b>No diagnosis, no medicine advice</b></li>
               <li><Siren size={20} /><b>Chest pain or an emergency? 108 / 112 shows first</b></li>
-              <li><ShieldCheck size={20} /><b>Your health data stays yours: export or delete any time</b></li>
+              <li><ShieldCheck size={20} /><b>Your health data stays yours: you can delete it any time</b></li>
             </ul>
           </div>
         </ExpandHero>

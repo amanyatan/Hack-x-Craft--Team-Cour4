@@ -577,3 +577,18 @@ html.lenis, html.lenis body { height: auto; }
 .ld-pin { position: sticky; top: 0; z-index: 0; min-height: 100svh; display: grid; align-items: center; background: var(--ld-bg); }
 .ld-last { position: relative; z-index: 1; background: var(--ld-bg); padding-top: clamp(2rem, 4vw, 4rem); }
 @media (max-width: 600px) { .ld-nd b { white-space: normal; max-width: 74px; line-height: 1.15; } }
+
+/* comparison: the Others column can say yes (common), partly, or no */
+.ld-cmp-oth { display: flex; align-items: center; gap: .5rem; font-weight: 500; }
+.ld-cmp-oth svg { flex: none; width: 28px; height: 28px; padding: 6px; border-radius: 50%; }
+.ld-cmp-oth.only { color: #c0332b; }
+.ld-cmp-oth.only svg { background: #fdeceb; color: #d23b32; }
+.ld-cmp-oth.part { color: #8a5a00; }
+.ld-cmp-oth.part svg { background: #fff3d6; color: #b7791f; }
+.ld-cmp-oth.both { color: var(--ld-mut); }
+.ld-cmp-oth.both svg { background: var(--ld-soft); color: var(--ld-g1); }
+.ld-cmp-head > span:nth-child(3) { color: var(--ld-ink); }
+.ld-nodes { max-height: 520px; }
+/* the feature map on the Why page has four rows per side: give it more height */
+.ld-pg-sec .ld-nodes { aspect-ratio: 1000 / 540; max-height: 640px; }
+@media (max-width: 600px) { .ld-pg-sec .ld-nodes { aspect-ratio: 1000 / 1350; max-height: none; } }
