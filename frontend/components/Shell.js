@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Sparkles, CalendarCheck, LayoutDashboard, MessageSquare, IndianRupee, MapPin, Scale, Stethoscope, FlaskConical, Wallet, Pill, ClipboardList, FileText, ShieldCheck, Siren, Settings, Moon, Sun, Bell, Search, Flag, Ellipsis, X, UserRound } from "lucide-react";
+import { ChevronDown, LogOut } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "./AuthProvider";
 import { DashContext } from "./dashContext";
@@ -33,24 +34,24 @@ export default function Shell({ children }) {
   const [tray, setTray] = useState(false);
   const [more, setMore] = useState(false);
   const [read, setRead] = useState([]);
+  const [openG, setOpenG] = useState({});
   const navRef = useRef(null), railRef = useRef(null), linkRefs = useRef({}), bellRef = useRef(null), trayRef = useRef(null);
 
   useEffect(() => { setDark(localStorage.getItem("theme") === "dark"); try { setRead(JSON.parse(localStorage.getItem("read-notes") || "[]")); } catch {} }, []);
   useEffect(() => { document.documentElement.dataset.theme = dark ? "dark" : "light"; localStorage.setItem("theme", dark ? "dark" : "light"); }, [dark]);
-  useEffect(() => { setMore(false); setTray(false); setQ(""); }, [path]);
+  useEffect(() => { setMore(false); setTray(false); setQ(""); setOpenG({}); }, [path]);
   const refresh = useCallback(() => { if (user) api("/dashboard").then(setData).catch(() => {}); }, [user]);
   useEffect(() => { refresh(); }, [refresh, path]);
+
+  useEffect(() => { if (ready && user && ["/", "/why-we-are-better", "/about"].includes(path)) router.replace("/dashboard"); }, [ready, user, path, router]);
 
   const groups = useMemo(() => (user?.role === "admin" ? [...GROUPS, ["Admin", [["/admin", "Admin panel", Settings]]]] : GROUPS), [user]);
   const flat = groups.flatMap(([, l]) => l);
   const active = flat.find(([h]) => path.startsWith(h))?.[0];
 
-  // the green rail follows the active link
-  useLayoutEffect(() => {
-    const el = linkRefs.current[active], rail = railRef.current;
-    if (!el || !rail) return;
-    rail.style.transform = `translateY(${el.offsetTop + (el.offsetHeight - 40) / 2}px)`; rail.style.opacity = 1;
-  }, [active, ready, user, data]);
+  // a section is open when it holds the current page, or when the user opened it; the others stay folded so the sidebar never needs a scrollbar
+  const activeGroup = groups.find(([, l]) => l.some(([h]) => h === active))?.[0];
+  const isOpen = (g) => openG[g] ?? g === activeGroup;
 
   // notifications are built from the dashboard data
   const notes = useMemo(() => {
@@ -74,7 +75,11 @@ export default function Shell({ children }) {
   }, [tray]);
 
   // the landing page brings its own header, footer and smooth scrolling, so it renders on its own for everyone (inside the workspace frame it could not scroll the window)
-  if (["/", "/why-we-are-better", "/about"].includes(path)) return <>{children}</>;
+  if (["/", "/why-we-are-better", "/about"].includes(path)) {
+    // signed-in users stay in the workspace: the public pages are for visitors (log out to see them)
+    if (ready && user) return null;
+    return <>{children}</>;
+  }
   // sign-in and sign-up show only the form: no sidebar, top bar or site menu, even if a session is still stored
   if (path === "/login" || path === "/signup") return (<main className="auth-bare"><Link href="/" className="auth-logo"><Logo /> <span>NuroCare</span></Link>{children}</main>);
   if (!ready || !user) return (<><Nav /><main className="wrap">{children}</main></>);
@@ -89,22 +94,26 @@ export default function Shell({ children }) {
         <aside className="side" aria-label="Primary">
           <Link href="/dashboard" className="logo"><Logo /> <span>NuroCare</span></Link>
           <div className="side-nav" ref={navRef}>
-            <span ref={railRef} className="rail" aria-hidden="true" style={{ opacity: 0 }} />
-            {groups.map(([g, list]) => (
-              <div key={g} className="grp" role="group" aria-label={g}>
-                <p className="nav-group">{g}</p>
-                {list.map(([h, l, Icon]) => (
-                  <Link key={h} href={h} ref={(el) => { linkRefs.current[h] = el; }} className={h === active ? "on" : ""} aria-current={h === active ? "page" : undefined}>
-                    <Icon />{l}{h === "/appointments" && data?.appointments.upcoming.length ? <span className="count">{data.appointments.upcoming.length}</span> : null}
-                  </Link>))}
-              </div>))}
+            {groups.map(([g, list]) => {
+              const single = g === "Menu", open = single || isOpen(g);
+              return (
+                <div key={g} className={`grp ${open ? "open" : ""}`} role="group" aria-label={g}>
+                  {!single && <button type="button" className="nav-group" aria-expanded={open} onClick={() => setOpenG({ ...openG, [g]: !open })}>{g}<ChevronDown size={15} /></button>}
+                  <div className="grp-body"><div>
+                    {list.map(([h, l, Icon]) => (
+                      <Link key={h} href={h} tabIndex={open ? 0 : -1} className={h === active ? "on" : ""} aria-current={h === active ? "page" : undefined}>
+                        <Icon />{l}{h === "/appointments" && data?.appointments.upcoming.length ? <span className="count">{data.appointments.upcoming.length}</span> : null}
+                      </Link>))}
+                  </div></div>
+                </div>);
+            })}
           </div>
-          <div className="side-card fy-swirl">
-            <span className="flag"><Flag size={14} /></span>
-            <p className="t">{e?.budget != null ? (e.total > e.budget ? "Over budget this month" : "Budget on track") : "Set a monthly budget"}</p>
-            <p className="s">{e ? `${inr(e.total)} spent${e.budget != null ? ` · ${pct}% of ${inr(e.budget)}` : ""}` : "Loading…"}</p>
-            <div className="meter"><i style={{ width: `${pct}%` }} /></div>
-            <Link className="go" href="/expenses">Open expenses</Link>
+          <div className="side-foot">
+            <button type="button" className="side-user" onClick={() => router.push("/profile")} aria-label="Your profile">
+              <span className="avatar" style={{ width: 38, height: 38, fontSize: 13 }}>{initials(user.name)}</span>
+              <span><b>{user.name}</b><small>{user.email}</small></span>
+            </button>
+            <button type="button" className="side-out" onClick={() => { logout(); window.location.assign("/"); }}><LogOut size={18} />Log out</button>
           </div>
         </aside>
 
@@ -143,7 +152,7 @@ export default function Shell({ children }) {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "4px 8px" }}><b>More</b><button className="icon" onClick={() => setMore(false)} aria-label="Close"><X size={18} /></button></div>
               {groups.map(([g, list]) => { const rest = list.filter(([h]) => !PHONE_MAIN.some(([m]) => m === h)); return rest.length ? <div key={g}><p className="g">{g}</p>{rest.map(([h, l, Icon]) => <Link key={h} href={h} className={h === active ? "on" : ""}><Icon size={19} />{l}</Link>)}</div> : null; })}
               <p className="g">Account</p>
-              <a href="#" onClick={(ev) => { ev.preventDefault(); logout(); router.push("/"); }}>Log out</a>
+              <a href="#" onClick={(ev) => { ev.preventDefault(); logout(); window.location.assign("/"); }}>Log out</a>
             </div></>}
           <ul>
             {PHONE_MAIN.map(([h, l, Icon]) => <li key={h}><Link href={h} className={path.startsWith(h) ? "on" : ""}><Icon size={20} />{l}</Link></li>)}
