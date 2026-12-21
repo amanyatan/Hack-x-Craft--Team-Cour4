@@ -28,15 +28,14 @@ html.lenis, html.lenis body { height: auto; }
 .ld-wrap { width: min(1240px, calc(100% - 2.5rem)); margin-inline: auto; }
 
 /* ---------- loader (same one as voice.criyx: stripes, typed name, 000-100 counter) ---------- */
-.ld-loader { position: fixed; inset: 0; z-index: 90; color: #eaf6ee; animation: ld-loader-fallback .01s linear 10s forwards; }
+.ld-loader { position: fixed; inset: 0; z-index: 90; color: var(--ld-g3); animation: ld-loader-fallback .01s linear 10s forwards; }
 @keyframes ld-loader-fallback { to { visibility: hidden; pointer-events: none; } }
 .ld-loader-in { position: relative; z-index: 2; height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: clamp(1.25rem, 3vw, 2.5rem); }
 .ld-loader-stripes { position: absolute; inset: 0; z-index: 1; display: flex; pointer-events: none; }
-/* the stripes that slide away are forest green (two close shades so the cuts stay visible), no white */
-.ld-loader-stripes i { flex: 1; background: var(--ld-g3); box-shadow: 0 0 0 1px var(--ld-g3); }
-.ld-loader-stripes i:nth-child(even) { background: var(--ld-g2); box-shadow: 0 0 0 1px var(--ld-g2); }
+/* white while loading; on exit the stripes turn one solid dark green (see Loader.js), then slide away: that is the page-cut transition */
+.ld-loader-stripes i { --stripe: #fbfbfa; flex: 1; background: var(--stripe); box-shadow: 0 0 0 1px var(--stripe); }
 .ld-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; font-size: .6875rem; }
-.ld-loader-top { display: flex; justify-content: space-between; color: color-mix(in srgb, var(--ld-mint) 78%, transparent); }
+.ld-loader-top { display: flex; justify-content: space-between; color: color-mix(in srgb, var(--ld-g3) 70%, transparent); }
 .ld-loader-mid { margin-inline: auto; display: flex; flex-direction: column; align-items: center; }
 .ld-display { letter-spacing: -.04em; font-weight: 700; }
 .ld-loader-mark { display: flex; font-size: clamp(2.6rem, 10.6vw, 9rem); line-height: 1.05; }
@@ -45,15 +44,14 @@ html.lenis, html.lenis body { height: auto; }
 .ld-l { animation-delay: calc(.35s + var(--i) * .11s); }
 .ld-b { animation-delay: calc(1.05s + var(--i) * .03s); }
 .ld-soft { color: var(--ld-g1); }
-.ld-loader .ld-soft { color: var(--ld-mint); }
 @keyframes ld-show { to { opacity: 1; } }
 .ld-c { position: absolute; right: -.04em; top: 12%; width: .035em; height: 76%; background: currentColor; opacity: 0; animation: ld-caret .22s linear forwards; animation-delay: calc(.35s + var(--i, 0) * .11s); }
 .ld-l:nth-child(n) .ld-c { animation-delay: calc(.35s + var(--i) * .11s); }
 .ld-c-last { animation-duration: .8s; }
 @keyframes ld-caret { 0%, 92% { opacity: 1; } 100% { opacity: 0; } }
 .ld-loader-prog { display: flex; align-items: flex-end; gap: clamp(1rem, 2vw, 1.5rem); }
-.ld-loader-line { flex: 1; height: 1px; margin-bottom: .5rem; background: color-mix(in srgb, var(--ld-mint) 24%, transparent); }
-.ld-bar { height: 100%; background: var(--ld-mint); transform-origin: left; transform: scaleX(0); will-change: transform; animation: ld-bar 1.9s steps(100, end) .3s forwards; }
+.ld-loader-line { flex: 1; height: 1px; margin-bottom: .5rem; background: color-mix(in srgb, var(--ld-g3) 20%, transparent); }
+.ld-bar { height: 100%; background: var(--ld-g1); transform-origin: left; transform: scaleX(0); will-change: transform; animation: ld-bar 1.9s steps(100, end) .3s forwards; }
 @keyframes ld-bar { to { transform: scaleX(1); } }
 .ld-num { height: 1.1em; line-height: 1.1em; overflow: hidden; font-size: clamp(2.5rem, 9vw, 4.5rem); font-variant-numeric: tabular-nums; }
 .ld-num-strip { display: block; will-change: transform; animation: ld-strip 1.9s steps(100, end) .3s forwards; }

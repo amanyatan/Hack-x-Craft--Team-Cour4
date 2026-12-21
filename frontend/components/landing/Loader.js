@@ -29,6 +29,7 @@ export default function Loader({ onDone }) {
     const tl = gsap.timeline({ paused: true, onComplete: () => { el.style.display = "none"; shown = true; } });
     tl.to({}, { duration: 0.35 })
       .to(content.current, { opacity: 0, duration: 0.3, ease: "power2.out" })
+      .to(strips, { "--stripe": "#0b3a22", duration: 0.3, ease: "power1.inOut" }, "<") // white screen turns one solid dark green
       .call(() => done.current())
       .to(strips, { yPercent: -101, duration: 0.8, ease: "power4.inOut", stagger: 0.055 }, "<");
 
