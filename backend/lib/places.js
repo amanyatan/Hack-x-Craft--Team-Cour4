@@ -121,9 +121,9 @@ async function findNearby(args = {}, session = {}) {
   return memo(key, async () => {
     let places = [], source = "OpenStreetMap";
     const dbP = fromDb(lat, lng, args.specialty).catch(() => []); // runs in parallel, used only if OSM has too few results
-    // Give OpenStreetMap 4 s at most: a voice call cannot wait longer. The request keeps running and fills the cache for next time.
+    // Give OpenStreetMap 1.5 s at most (instant when prefetched): a voice call cannot wait longer. The request keeps running and fills the cache for next time.
     const osm = overpassCached(lat, lng, radius);
-    const els = await Promise.race([osm.catch(() => null), new Promise((r) => setTimeout(() => r(null), 4000))]);
+    const els = await Promise.race([osm.catch(() => null), new Promise((r) => setTimeout(() => r(null), 1500))]);
     if (els) {
       places = els.map((e) => fromOsm(e, lat, lng)).filter(Boolean);
       const hit = places.filter((p) => matches(p, args.specialty));
