@@ -74,7 +74,7 @@ export default function Shell({ children }) {
   }, [tray]);
 
   // the landing page brings its own header, footer and smooth scrolling, so it renders on its own for everyone (inside the workspace frame it could not scroll the window)
-  if (path === "/") return <>{children}</>;
+  if (["/", "/why-we-are-better", "/about"].includes(path)) return <>{children}</>;
   // sign-in and sign-up show only the form: no sidebar, top bar or site menu, even if a session is still stored
   if (path === "/login" || path === "/signup") return (<main className="auth-bare"><Link href="/" className="auth-logo"><Logo /> <span>NuroCare</span></Link>{children}</main>);
   if (!ready || !user) return (<><Nav /><main className="wrap">{children}</main></>);

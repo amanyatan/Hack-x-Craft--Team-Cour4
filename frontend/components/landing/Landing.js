@@ -16,7 +16,7 @@ import "./landing.css";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
 
-const NAV = [["how", "How it works"], ["features", "Features"], ["cost", "Cost"], ["safety", "Safety"]];
+const NAV = [["/", "Home"], ["/why-we-are-better", "Why we are better"], ["/about", "About"]];
 const DOCK = [["top", "Overview", Sparkles], ["how", "How it works", Stethoscope], ["features", "Features", LayoutGrid], ["cost", "Cost", IndianRupee], ["safety", "Safety", ShieldCheck]];
 
 const STEPS = [
@@ -173,7 +173,7 @@ export default function Landing() {
       <header className="ld-pillnav">
         <a href="#top" className="ld-logo" onClick={(e) => go(e, "top")}><img className="ld-mark" src="/logo.svg" alt="" width={38} height={38} />NuroCare</a>
         <nav className="ld-links" aria-label="Sections">
-          {NAV.map(([id, l]) => <a key={id} href={`#${id}`} onClick={(e) => go(e, id)}>{l}</a>)}
+          {NAV.map(([h, l]) => <Link key={h} href={h} className={h === "/" ? "on" : ""} aria-current={h === "/" ? "page" : undefined}>{l}</Link>)}
         </nav>
         <div className="ld-navr">
           {!user && <Link href="/login" className="ld-login">Log in</Link>}
@@ -181,7 +181,7 @@ export default function Landing() {
           <button className="ld-burger" aria-label={menu ? "Close menu" : "Open menu"} aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? <X size={20} /> : <Menu size={20} />}</button>
         </div>
         <div className={`ld-sheet ${menu ? "open" : ""}`}>
-          {NAV.map(([id, l]) => <a key={id} href={`#${id}`} onClick={(e) => go(e, id)}>{l}</a>)}
+          {NAV.map(([h, l]) => <Link key={h} href={h} onClick={() => setMenu(false)}>{l}</Link>)}
           {!user && <Link href="/login" onClick={() => setMenu(false)}>Log in</Link>}
         </div>
       </header>
@@ -375,7 +375,7 @@ export default function Landing() {
           <div className="ld-foot-top">
             <a href="#top" className="ld-logo" onClick={(e) => go(e, "top")}><img className="ld-mark" src="/logo.svg" alt="" width={38} height={38} />NuroCare</a>
             <nav>
-              <Link href="/product">Product</Link><Link href="/features">Features</Link>
+              <Link href="/why-we-are-better">Why we are better</Link><Link href="/about">About</Link>
               {user ? <Link href="/dashboard">Dashboard</Link> : <><Link href="/login">Log in</Link><Link href="/signup">Sign up</Link></>}
             </nav>
           </div>

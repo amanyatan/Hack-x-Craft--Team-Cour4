@@ -327,3 +327,51 @@ html.lenis, html.lenis body { height: auto; }
 /* the Log in button in the dock: solid primary green */
 .ld-dock .ld-dock-login { color: #f3faf5; background: linear-gradient(180deg, var(--ld-g1), var(--ld-g3)); box-shadow: 0 10px 22px -12px var(--ld-g1); }
 .ld-dock .ld-dock-login:hover { color: #fff; filter: brightness(1.12); background: linear-gradient(180deg, var(--ld-g1), var(--ld-g3)); }
+
+/* ---------- public pages: why we are better, about ---------- */
+.ld-links a.on { background: var(--ld-soft); color: var(--ld-g2); font-weight: 600; }
+.ld-pg { min-height: 60vh; }
+.ld-pg-head { padding: clamp(7.5rem, 12vw, 10.5rem) 0 clamp(1rem, 3vw, 2rem); background: radial-gradient(900px 420px at 85% 0, var(--ld-mint) 0, transparent 70%), radial-gradient(700px 380px at 0 30%, #e9f6ee 0, transparent 70%); }
+.ld-pg-head .ld-h1 { font-size: clamp(2.6rem, 7vw, 5.2rem); margin-bottom: 1.25rem; }
+.ld-pg-head .ld-lead { max-width: 42rem; }
+.ld-pg-sec { padding: clamp(2.5rem, 5vw, 4.5rem) 0; }
+.ld-pg-h2 { margin-bottom: 1.5rem; font-size: clamp(1.7rem, 3.4vw, 2.6rem); }
+.ld-pg-sub { margin-bottom: 1.75rem; }
+.ld-pg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.1rem; }
+.ld-pg-grid-2 { grid-template-columns: repeat(2, 1fr); }
+.ld-pg-card { padding: 1.6rem; border-radius: 28px; background: var(--ld-card); box-shadow: var(--ld-shadow); border: 1px solid var(--ld-line); }
+.ld-pg-card h3 { margin: 1rem 0 .5rem; font-size: 1.15rem; }
+.ld-pg-card p { color: var(--ld-mut); font-size: .96rem; }
+.ld-pg-ic { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 16px; background: var(--ld-soft); color: var(--ld-g1); }
+.ld-cmp { border-radius: 28px; overflow: hidden; background: var(--ld-card); border: 1px solid var(--ld-line); box-shadow: var(--ld-shadow); }
+.ld-cmp-row { display: grid; grid-template-columns: 1.6fr 1fr 1.2fr; align-items: center; gap: 1rem; padding: 1rem 1.5rem; border-top: 1px solid var(--ld-line); font-size: .95rem; }
+.ld-cmp-head { border-top: 0; background: var(--ld-bg2); font-weight: 700; }
+.ld-cmp-us { display: flex; align-items: center; color: var(--ld-g1); font-weight: 700; }
+.ld-cmp-row:not(.ld-cmp-head) .ld-cmp-us { justify-content: flex-start; }
+.ld-cmp-row:not(.ld-cmp-head) .ld-cmp-us svg { width: 28px; height: 28px; padding: 5px; border-radius: 50%; background: var(--ld-soft); }
+.ld-cmp-no { display: flex; align-items: center; gap: .5rem; color: var(--ld-mut); }
+.ld-pg-note { margin-top: 1rem; color: var(--ld-mut); font-size: .85rem; }
+.ld-pg-cta { text-align: center; display: grid; justify-items: center; gap: 1.1rem; padding: clamp(2.5rem, 5vw, 4rem) 1rem; border-radius: clamp(28px, 4vw, 48px); background: var(--ld-soft); width: min(1240px, calc(100% - 2.5rem)); }
+.ld-pg-cta .ld-cta-row { justify-content: center; }
+.ld-pg-two { display: grid; grid-template-columns: 1fr 1.6fr; gap: clamp(1.5rem, 5vw, 4rem); align-items: start; }
+.ld-pg-two .ld-pg-h2 { margin-bottom: 0; }
+.ld-pg-text { display: grid; gap: 1rem; color: var(--ld-mut); font-size: 1.05rem; }
+.ld-pg-text b { color: var(--ld-ink); }
+.ld-pg-h3 { margin-top: .75rem; color: var(--ld-ink); font-size: 1.1rem; }
+.ld-pg-list { display: grid; gap: .5rem; }
+.ld-pg-list li { padding-left: 1.4rem; position: relative; font-size: 1rem; }
+.ld-pg-list li::before { content: ""; position: absolute; left: 0; top: .6em; width: 8px; height: 8px; border-radius: 50%; background: var(--ld-g1); }
+.ld-pg-steps { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.1rem; margin: 0; padding: 0; }
+.ld-pg-steps li { padding: 1.5rem; border-radius: 28px; background: var(--ld-card); border: 1px solid var(--ld-line); box-shadow: var(--ld-shadow); }
+.ld-pg-steps b { color: var(--ld-g1); font-size: .9rem; }
+.ld-pg-steps h3 { margin: .6rem 0 .4rem; font-size: 1.1rem; }
+.ld-pg-steps p { color: var(--ld-mut); font-size: .94rem; }
+@media (max-width: 900px) {
+  .ld-pg-grid, .ld-pg-grid-2, .ld-pg-steps { grid-template-columns: 1fr 1fr; }
+  .ld-pg-two { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .ld-pg-grid, .ld-pg-grid-2, .ld-pg-steps { grid-template-columns: 1fr; }
+  .ld-cmp-row { grid-template-columns: 1.4fr .7fr 1fr; padding: .9rem 1rem; gap: .5rem; font-size: .84rem; }
+  .ld-cmp-no svg { display: none; }
+}
