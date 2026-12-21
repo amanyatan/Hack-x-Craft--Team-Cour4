@@ -421,3 +421,20 @@ img,svg,video,canvas{max-width:100%}
 .side-nav a[href="/emergency"], .side-nav a[href="/emergency"]:hover, .side-nav a[href="/emergency"].on { color: #c0332b; }
 .side-nav a[href="/emergency"] svg, .side-nav a[href="/emergency"].on svg { color: #c0332b; }
 .side-nav a[href="/emergency"].on::before { background: #c0332b; }
+
+/* sign in and sign up: floating green gradient background and a back arrow */
+.auth-bare{position:relative;overflow:hidden;isolation:isolate;background:#f4f8f5}
+.auth-bg{position:absolute;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(circle at 1px 1px,rgb(20 87 51/.09) 1px,transparent 0) 0 0/26px 26px}
+.auth-bg i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.75;will-change:transform}
+.auth-bg i:nth-child(1){width:46vmax;height:46vmax;left:-12vmax;top:-14vmax;background:#9fdcb9;animation:ab-1 22s ease-in-out infinite alternate}
+.auth-bg i:nth-child(2){width:40vmax;height:40vmax;right:-10vmax;top:6vmax;background:#c9ecd9;animation:ab-2 26s ease-in-out infinite alternate}
+.auth-bg i:nth-child(3){width:38vmax;height:38vmax;left:18vw;bottom:-18vmax;background:#6dc496;opacity:.55;animation:ab-3 30s ease-in-out infinite alternate}
+.auth-bg i:nth-child(4){width:28vmax;height:28vmax;right:12vw;bottom:-8vmax;background:#e4f6ec;animation:ab-4 24s ease-in-out infinite alternate}
+@keyframes ab-1{to{transform:translate(18vmax,12vmax) scale(1.15)}}
+@keyframes ab-2{to{transform:translate(-16vmax,10vmax) scale(.9)}}
+@keyframes ab-3{to{transform:translate(14vmax,-12vmax) scale(1.2)}}
+@keyframes ab-4{to{transform:translate(-12vmax,-14vmax) scale(1.1)}}
+@media (prefers-reduced-motion:reduce){.auth-bg i{animation:none}}
+.auth-back{position:absolute;top:18px;left:18px;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:rgb(255 255 255/.85);backdrop-filter:blur(8px);color:var(--fy-950,#0b3a22);box-shadow:0 6px 20px -10px rgb(0 0 0/.4);transition:transform .2s,background .2s}
+.auth-back:hover{background:#fff;transform:translateX(-3px)}
+.auth-card{background:rgb(255 255 255/.92);backdrop-filter:blur(14px)}

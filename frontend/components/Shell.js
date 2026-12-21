@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Sparkles, CalendarCheck, LayoutDashboard, MessageSquare, IndianRupee, MapPin, Scale, Stethoscope, FlaskConical, Wallet, Pill, ClipboardList, FileText, ShieldCheck, Siren, Settings, Bell, Search, Flag, Ellipsis, X, UserRound } from "lucide-react";
-import { ChevronDown, History, LogOut, UserRound as UserIcon } from "lucide-react";
+import { ArrowLeft, ChevronDown, History, LogOut, UserRound as UserIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "./AuthProvider";
 import { DashContext } from "./dashContext";
@@ -92,7 +92,13 @@ export default function Shell({ children }) {
     return <>{children}</>;
   }
   // sign-in and sign-up show only the form: no sidebar, top bar or site menu, even if a session is still stored
-  if (path === "/login" || path === "/signup") return (<main className="auth-bare"><Link href="/" className="auth-logo"><Logo /> <span>NuroCare</span></Link>{children}</main>);
+  if (path === "/login" || path === "/signup") return (
+    <main className="auth-bare">
+      <div className="auth-bg" aria-hidden="true"><i /><i /><i /><i /></div>
+      <Link href="/" className="auth-back" aria-label="Back to home"><ArrowLeft size={20} /></Link>
+      <Link href="/" className="auth-logo"><Logo /> <span>NuroCare</span></Link>
+      {children}
+    </main>);
   if (!ready || !user) return (<><Nav /><main className="wrap">{children}</main></>);
 
   const hits = q.trim() ? flat.filter(([, l]) => l.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : [];
