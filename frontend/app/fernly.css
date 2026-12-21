@@ -416,3 +416,8 @@ img,svg,video,canvas{max-width:100%}
 .auth-form{display:grid;gap:14px}.auth-form label{display:block;margin-bottom:6px;font-size:14px;font-weight:600}
 .auth-pw{position:relative}.auth-pw input{padding-right:46px}.auth-pw button{position:absolute;right:6px;top:50%;translate:0 -50%;display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:50%;background:none;color:var(--muted-foreground);cursor:pointer}.auth-pw button:hover{background:var(--muted)}
 .auth-go{width:100%;padding:14px;font-size:16px}
+
+/* the Emergency menu item stands out in red */
+.side-nav a[href="/emergency"], .side-nav a[href="/emergency"]:hover, .side-nav a[href="/emergency"].on { color: #c0332b; }
+.side-nav a[href="/emergency"] svg, .side-nav a[href="/emergency"].on svg { color: #c0332b; }
+.side-nav a[href="/emergency"].on::before { background: #c0332b; }
