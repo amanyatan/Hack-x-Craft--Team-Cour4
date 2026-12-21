@@ -12,6 +12,7 @@ import { useAuth } from "@/components/AuthProvider";
 import Loader from "./Loader";
 import Iris from "./Iris";
 import FeaturePanel from "./FeaturePanel";
+import ExpandHero from "./ExpandHero";
 import "./landing.css";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
@@ -294,26 +295,17 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* ---------- safety ---------- */}
-        <section className="ld-sec" id="safety">
-          <div className="ld-wrap">
-            <div className="ld-safe2" data-rv>
-              <div className="ld-safe2-copy">
-                <h2 className="ld-h2">A navigation aid, not a doctor.</h2>
-                <ul>
-                  <li><Stethoscope size={20} /><div><b>No diagnoses, no prescriptions</b><span>It tells you which kind of doctor to see, never what disease you have.</span></div></li>
-                  <li><Siren size={20} /><div><b>Emergencies come first</b><span>Words like chest pain trigger an instant 108 / 112 alert.</span></div></li>
-                  <li><ShieldCheck size={20} /><div><b>Your data, your call</b><span>Stored only with your consent. Export or delete any time.</span></div></li>
-                </ul>
-              </div>
-              <div className="ld-safe2-vis" aria-hidden>
-                <div className="ld-alert"><span className="ic"><Siren size={22} /></span><div><b>Emergency words detected</b><span>&ldquo;chest pain since morning&rdquo;</span></div></div>
-                <div className="ld-alert-call"><small>Call right away</small><b>108 / 112</b></div>
-                <div className="ld-alert-note"><Check size={15} />Then see a cardiologist. No diagnosis given.</div>
-              </div>
-            </div>
+        {/* ---------- safety: a video that grows to fill the window as you scroll ---------- */}
+        <ExpandHero id="safety" src="/landing/waterfall.mp4" titleA="Calm guidance," titleB="never a diagnosis." hint="Scroll to expand">
+          <div className="ld-xh-card">
+            <h2 className="ld-h2">A navigation aid, not a doctor.</h2>
+            <ul>
+              <li><Stethoscope size={20} /><div><b>No diagnoses, no prescriptions</b><span>It tells you which kind of doctor to see, never what disease you have.</span></div></li>
+              <li><Siren size={20} /><div><b>Emergencies come first</b><span>Words like chest pain trigger an instant 108 / 112 alert.</span></div></li>
+              <li><ShieldCheck size={20} /><div><b>Your data, your call</b><span>Stored only with your consent. Export or delete any time.</span></div></li>
+            </ul>
           </div>
-        </section>
+        </ExpandHero>
 
         {/* ---------- faq ---------- */}
         <section className="ld-sec ld-faq-sec">

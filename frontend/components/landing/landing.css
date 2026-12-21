@@ -545,3 +545,22 @@ html.lenis, html.lenis body { height: auto; }
 .ld-alert-note { display: flex; align-items: center; gap: .5rem; padding: .75rem 1rem; border-radius: 16px; font-size: .88rem; background: rgb(255 255 255 / .1); }
 .ld-alert-note svg { color: #7fd6a4; flex: none; }
 @media (max-width: 899px) { .ld-safe2 { grid-template-columns: 1fr; } }
+
+/* ---------- scroll media expansion (safety) ---------- */
+.ld-xh { position: relative; height: 330svh; background: var(--ld-g3); }
+.ld-xh-stage { position: sticky; top: 0; height: 100svh; overflow: hidden; display: grid; place-items: center; background: var(--ld-g3); }
+.ld-xh-media { position: absolute; left: 50%; top: 50%; translate: -50% -50%; overflow: hidden; box-shadow: 0 30px 80px -30px rgb(0 0 0 / .6); will-change: width, height; }
+.ld-xh-media video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ld-xh-shade { position: absolute; inset: 0; background: #031a0e; }
+.ld-xh-title { position: relative; z-index: 2; display: grid; gap: .2em; justify-items: center; text-align: center; font-size: clamp(2.2rem, 6.4vw, 5.6rem); line-height: 1.02; letter-spacing: -.04em; color: #e7f3ec; pointer-events: none; text-shadow: 0 4px 30px rgb(0 0 0 / .35); }
+.ld-xh-title span { display: block; will-change: transform; }
+.ld-xh-hint { position: absolute; z-index: 2; bottom: 2.2rem; left: 0; right: 0; text-align: center; color: rgb(231 243 236 / .75); font-size: .9rem; letter-spacing: .04em; }
+.ld-xh-over { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 1.25rem; opacity: 0; background: linear-gradient(180deg, rgb(3 26 14 / .35), rgb(3 26 14 / .72)); }
+.ld-xh-card { display: grid; gap: 1.6rem; width: min(760px, 100%); color: #eaf6ee; }
+.ld-xh-card ul { display: grid; gap: 1.1rem; }
+.ld-xh-card li { display: flex; gap: .9rem; align-items: flex-start; }
+.ld-xh-card li > svg { flex: none; width: 42px; height: 42px; padding: 10px; border-radius: 14px; color: #7fd6a4; background: rgb(255 255 255 / .14); }
+.ld-xh-card li div { display: grid; gap: .15rem; }
+.ld-xh-card b { font-size: 1.05rem; color: #fff; }
+.ld-xh-card span { color: rgb(234 246 238 / .82); font-size: .95rem; }
+@media (max-width: 767px) { .ld-xh { height: 300svh; } .ld-xh-card .ld-h2 { font-size: 1.9rem; } .ld-xh-card { gap: 1.1rem; } }
