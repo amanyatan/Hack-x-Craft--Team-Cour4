@@ -256,6 +256,7 @@ export default function Landing() {
           )}
         />
 
+        <div className="ld-after">
         {/* ---------- how it works: horizontal scroll ---------- */}
         <section className="ld-hs" id="how">
           <div className="ld-hs-track">
@@ -392,6 +393,7 @@ export default function Landing() {
             </div>
           </div>
         </section>
+        </div>
       </main>
 
       <footer className="ld-foot">
