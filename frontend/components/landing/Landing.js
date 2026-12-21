@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import Loader from "./Loader";
+import Iris from "./Iris";
 import "./landing.css";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
@@ -33,6 +34,21 @@ const FAQ = [
   ["Who is it for?", "Patients in Tier 2 and Tier 3 India, where price and choice are hardest to see, and administrators who keep facility data fresh."],
   ["What happens to my health data?", "It is stored only with your consent, and you can export or delete it at any time."],
 ];
+
+const stepCard = ([n, t, d, img, tags], eager = false) => (
+  <article className="ld-hs-card" key={n}>
+    <div className="ld-hs-img"><img src={img} alt="" width="1600" height="1067" loading={eager ? "eager" : "lazy"} /><span className="ld-hs-n">{n}</span></div>
+    <div className="ld-hs-body">
+      <h3>{t}</h3>
+      <p>{d}</p>
+      <div className="ld-tags">{tags.map((x) => <span key={x}>{x}</span>)}</div>
+    </div>
+  </article>
+);
+
+// The text that slides over the hero: "Your health, our priority" with the NuroCare logo as an inline tile and a circle that opens onto "How it works".
+const IRIS_WORDS = ["Your", "health,", { node: <span className="ld-ir-tile"><img src="/logo.svg" alt="" width="64" height="64" /></span> }, "\n", "our", "priority."];
+const IRIS_AT = IRIS_WORDS.indexOf("priority.");
 
 export default function Landing() {
   const root = useRef(null);
@@ -72,6 +88,12 @@ export default function Landing() {
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
 
+    // a hero taller than the window sticks by its bottom edge, so all of it is seen before the next section slides over
+    const heroEl = el.querySelector(".ld-hero");
+    const fitHero = () => { if (heroEl) heroEl.style.top = `${Math.min(0, window.innerHeight - heroEl.offsetHeight)}px`; };
+    fitHero();
+    window.addEventListener("resize", fitHero);
+
     const mm = gsap.matchMedia();
     mm.add("(prefers-reduced-motion: no-preference)", () => {
       const q = (s) => el.querySelectorAll(s);
@@ -93,12 +115,6 @@ export default function Landing() {
         .to(".ld-float", { y: 0, opacity: 1, scale: 1, duration: 1, stagger: 0.16, ease: "back.out(1.5)" }, "<0.35");
       if (loaderDone.current) tl.play(); else intro.current = tl;
 
-      // ---- hero parallax
-      const hero = ".ld-hero";
-      gsap.to(".ld-heroimg img", { yPercent: 12, ease: "none", scrollTrigger: st(hero, { start: "top top", end: "bottom top", scrub: true }) });
-      gsap.to(".ld-hero-copy", { y: -70, ease: "none", scrollTrigger: st(hero, { start: "top top", end: "bottom top", scrub: true }) });
-      q(".ld-fp").forEach((f, i) => gsap.to(f, { y: -(50 + i * 36), ease: "none", scrollTrigger: st(hero, { start: "top top", end: "bottom top", scrub: true }) }));
-
       // ---- reveals
       gsap.utils.toArray("[data-rv]").forEach((n) => gsap.from(n, { y: 54, opacity: 0, duration: 1.05, ease: "power3.out", scrollTrigger: st(n, { start: "top 89%", once: true }) }));
       gsap.utils.toArray("[data-rvs]").forEach((g) => gsap.from(g.children, { y: 64, opacity: 0, duration: 1, ease: "power3.out", stagger: 0.12, scrollTrigger: st(g, { start: "top 86%", once: true }) }));
@@ -115,7 +131,9 @@ export default function Landing() {
 
       // ---- dock: shows after the hero, highlights the section in view
       const dock = el.querySelector(".ld-dock");
-      ScrollTrigger.create({ trigger: hero, start: "bottom 75%", onEnter: () => dock.classList.add("on"), onLeaveBack: () => dock.classList.remove("on") });
+      ScrollTrigger.create({ trigger: ".ld-ir", start: "top 40%", onEnter: () => dock.classList.add("on"), onLeaveBack: () => dock.classList.remove("on") });
+      // the hero stays put while the iris text slides over it, and darkens as it is covered
+      gsap.to(".ld-hero-shade", { opacity: 0.55, ease: "none", scrollTrigger: st(".ld-ir", { start: "top bottom", end: "top top", scrub: true }) });
       DOCK.forEach(([id]) => {
         const sec = document.getElementById(id);
         if (!sec) return;
@@ -128,9 +146,9 @@ export default function Landing() {
 
     // ---- horizontal scroll (desktop): the "How it works" track is pinned and slides sideways while you scroll down
     mm.add("(min-width: 900px) and (prefers-reduced-motion: no-preference)", () => {
-      const sec = el.querySelector(".ld-hs");
-      const track = el.querySelector(".ld-hs-track");
-      const bar = el.querySelector(".ld-hs-prog i");
+      const sec = el.querySelector("#how");
+      const track = el.querySelector("#how .ld-hs-track");
+      const bar = el.querySelector("#how .ld-hs-prog i");
       if (!sec || !track) return;
       const dist = () => Math.max(0, track.scrollWidth - sec.clientWidth);
       const move = gsap.to(track, {
@@ -140,7 +158,7 @@ export default function Landing() {
           onUpdate: (s) => { if (bar) bar.style.transform = `scaleX(${s.progress})`; },
         },
       });
-      gsap.utils.toArray(".ld-hs-card").forEach((card) => {
+      gsap.utils.toArray("#how .ld-hs-card").forEach((card) => {
         gsap.fromTo(card.querySelector("img"), { scale: 1.28 }, { scale: 1.02, ease: "none", scrollTrigger: { trigger: card, containerAnimation: move, start: "left 92%", end: "left 18%", scrub: true } });
         gsap.from(card.querySelector(".ld-hs-body"), { y: 40, opacity: 0, ease: "power2.out", scrollTrigger: { trigger: card, containerAnimation: move, start: "left 80%", end: "left 45%", scrub: true } });
       });
@@ -150,6 +168,7 @@ export default function Landing() {
     window.addEventListener("load", refresh);
     return () => {
       window.removeEventListener("load", refresh);
+      window.removeEventListener("resize", fitHero);
       mm.revert();
       gsap.ticker.remove(tick);
       lenis.destroy();
@@ -184,6 +203,7 @@ export default function Landing() {
       <main>
         {/* ---------- hero ---------- */}
         <section className="ld-hero" id="top">
+          <div className="ld-hero-shade" aria-hidden />
           <div className="ld-wrap ld-hero-grid">
             <div className="ld-hero-copy">
               <h1 className="ld-h1">
@@ -218,16 +238,23 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* ---------- marquee ---------- */}
-        <section className="ld-marq" aria-hidden>
-          <div className="ld-marq-in">
-            {[0, 1].map((k) => (
-              <div className="ld-marq-row" key={k}>
-                {MARQUEE.map((t) => <span key={t + k}><i />{t}</span>)}
+        {/* ---------- iris scroll: slides over the hero, its circle opens onto "How it works" ---------- */}
+        <Iris
+          words={IRIS_WORDS} at={IRIS_AT} length={3} revealShare={0.45} ground="var(--ld-bg)" ink="var(--ld-g3)"
+          visual={(
+            <div className="ld-hs" aria-hidden>
+              <div className="ld-hs-track">
+                <div className="ld-hs-intro">
+                  <h2 className="ld-h2">From the first symptom to a budgeted plan.</h2>
+                  <p className="ld-lead">One workflow, four steps. Keep scrolling and the story slides across.</p>
+                  <span className="ld-hint">Scroll <ArrowRight size={16} /></span>
+                </div>
+                {STEPS.slice(0, 2).map((step) => stepCard(step, true))}
               </div>
-            ))}
-          </div>
-        </section>
+              <div className="ld-hs-prog"><i /></div>
+            </div>
+          )}
+        />
 
         {/* ---------- how it works: horizontal scroll ---------- */}
         <section className="ld-hs" id="how">
@@ -237,22 +264,24 @@ export default function Landing() {
               <p className="ld-lead">One workflow, four steps. Keep scrolling and the story slides across.</p>
               <span className="ld-hint">Scroll <ArrowRight size={16} /></span>
             </div>
-            {STEPS.map(([n, t, d, img, tags]) => (
-              <article className="ld-hs-card" key={n}>
-                <div className="ld-hs-img"><img src={img} alt="" width="1600" height="1067" loading="lazy" /><span className="ld-hs-n">{n}</span></div>
-                <div className="ld-hs-body">
-                  <h3>{t}</h3>
-                  <p>{d}</p>
-                  <div className="ld-tags">{tags.map((x) => <span key={x}>{x}</span>)}</div>
-                </div>
-              </article>
-            ))}
+            {STEPS.map((step) => stepCard(step))}
             <div className="ld-hs-end">
               <h3>Ready when you are.</h3>
               <Link href={cta[0]} className="ld-btn">{cta[1]}<span className="ld-arrow"><ArrowUpRight size={16} /></span></Link>
             </div>
           </div>
           <div className="ld-hs-prog" aria-hidden><i /></div>
+        </section>
+
+        {/* ---------- marquee ---------- */}
+        <section className="ld-marq" aria-hidden>
+          <div className="ld-marq-in">
+            {[0, 1].map((k) => (
+              <div className="ld-marq-row" key={k}>
+                {MARQUEE.map((t) => <span key={t + k}><i />{t}</span>)}
+              </div>
+            ))}
+          </div>
         </section>
 
         {/* ---------- features ---------- */}

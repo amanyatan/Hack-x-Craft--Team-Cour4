@@ -291,3 +291,27 @@ html.lenis, html.lenis body { height: auto; }
   .ld-faq details p { padding-right: 0; }
   .ld-foot { padding-bottom: 6.5rem; }
 }
+
+/* ---------- iris scroll: the text section that slides over the hero, and the circle that opens onto "How it works" ---------- */
+.ld-hero { position: sticky; top: 0; z-index: 1; min-height: 100svh; }
+.ld-hero-shade { position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: 0; background: var(--ld-g3); }
+.ld-ir { position: relative; z-index: 3; }
+.ld-ir-frame { position: sticky; top: 0; height: 100svh; overflow: hidden; font-weight: 600; }
+.ld-ir-line { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; padding: 0 6vw; text-align: center; }
+.ld-ir-text { max-width: max(76vw, min(1100px, 90vw)); font-size: clamp(2rem, 6.4vw, 6.5rem); line-height: 1.1; letter-spacing: -.04em; text-wrap: balance; word-spacing: .08em; font-weight: 700; }
+.ld-ir-word { display: inline-block; padding: .08em 0; clip-path: inset(0 -.5em); }
+.ld-ir-piece { display: inline-block; text-align: center; vertical-align: baseline; }
+.ld-ir-rise { display: inline-block; animation: ld-ir-up 1.1s cubic-bezier(.22, 1, .36, 1) backwards; }
+@keyframes ld-ir-up { from { transform: translateY(110%); } }
+.ld-ir-tile { display: inline-grid; place-items: center; width: 1.05em; height: 1.05em; vertical-align: -.1em; border-radius: .28em; box-shadow: 0 10px 24px -10px rgb(11 58 34 / .5); overflow: hidden; }
+.ld-ir-tile img { width: 100%; height: 100%; display: block; }
+.ld-ir-dotw { position: relative; display: inline-block; height: .68em; vertical-align: -.02em; }
+.ld-ir-dot { position: absolute; left: 50%; top: 0; width: .68em; height: .68em; transform: translateX(-50%); border-radius: 50%; }
+.ld-ir-layer { position: absolute; inset: 0; }
+.ld-ir-vis { position: absolute; inset: 0; will-change: transform; background: var(--ld-bg); }
+.ld-ir-hint { position: absolute; left: 50%; bottom: 5vh; margin: 0; transform: translateX(-50%); font-size: 14px; font-weight: 500; pointer-events: none; }
+.ld-ir-vis .ld-hs { height: 100%; min-height: 0; }
+@media (prefers-reduced-motion: reduce) { .ld-ir-rise { animation: none; } .ld-hero { position: relative; } }
+.ld-ir-veil { position: absolute; inset: 0; pointer-events: none; background: var(--ld-g3); }
+.ld-ir-vis .ld-hs-track { overflow: hidden; scroll-snap-type: none; width: 100%; }
+@media (max-width: 899px) { .ld-ir-vis .ld-hs { padding: 0; align-items: center; } }
