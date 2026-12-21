@@ -220,7 +220,7 @@ td,th{border-bottom:1px solid var(--border)}tr:last-child td{border-bottom:0}tbo
 .fy-list{overflow-x:hidden}.fy-list li{min-width:0}.st{white-space:nowrap}
 
 /* ===== mobile hardening ===== */
-html,body{max-width:100%;overflow-x:hidden}
+html,body{max-width:100%;overflow-x:clip}
 img,svg,video,canvas{max-width:100%}
 .content,.card,.grid>*{min-width:0}
 .content{overflow-wrap:anywhere}
