@@ -17,7 +17,7 @@ import "./landing.css";
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
 
 const NAV = [["/", "Home"], ["/why-we-are-better", "Why we are better"], ["/about", "About"]];
-const DOCK = [["top", "Overview", Sparkles], ["how", "How it works", Stethoscope], ["features", "Features", LayoutGrid], ["voice", "Voice", Mic], ["cost", "Cost", IndianRupee], ["safety", "Safety", ShieldCheck]];
+const DOCK = [["top", "Overview", Sparkles], ["how", "How it works", Stethoscope], ["features", "Features", LayoutGrid], ["voice", "Voice", Mic], ["safety", "Safety", ShieldCheck]];
 
 const STEPS = [
   ["01", "Tell us what is wrong", "Chat in English or Hindi. The assistant maps symptoms to a specialty and flags emergencies instantly.", "/landing/doctor-phone.jpg", ["English + हिन्दी", "Emergency alerts"]],
@@ -122,8 +122,6 @@ export default function Landing() {
         const to = Number(n.dataset.count); const o = { v: 0 };
         gsap.to(o, { v: to, duration: 1.6, ease: "power2.out", onUpdate: () => { n.textContent = Math.round(o.v); }, scrollTrigger: st(n, { start: "top 90%", once: true }) });
       });
-      gsap.utils.toArray(".ld-bar-i").forEach((b) => gsap.fromTo(b, { scaleX: 0 }, { scaleX: 1, duration: 1.4, ease: "power3.out", scrollTrigger: st(b, { start: "top 92%", once: true }) }));
-      gsap.from(".ld-est-total", { opacity: 0, y: 14, duration: 0.8, delay: 0.5, scrollTrigger: st(".ld-est", { start: "top 80%", once: true }) });
 
       const dock = el.querySelector(".ld-dock");
       // the hero stays put while the iris text slides over it, and darkens as it is covered
@@ -291,39 +289,6 @@ export default function Landing() {
                 <h3>Scheduled medicine reminder calls</h3>
                 <p>Set your times once. Asha phones you on schedule, in your language, and tells you it is time for the medicines already on your list. No app to open.</p>
               </article>
-            </div>
-          </div>
-        </section>
-
-        {/* ---------- cost ---------- */}
-        <section className="ld-sec ld-sec-alt" id="cost">
-          <div className="ld-wrap ld-cost">
-            <div className="ld-cost-copy">
-              <h2 className="ld-h2">See the likely cost before you step in.</h2>
-              <p className="ld-lead">Price is the hardest thing to see in a Tier 2 or Tier 3 city. NuroCare turns it into a range you can plan around.</p>
-              <ul className="ld-checks">
-                <li><Check size={16} />Itemised by consultation, tests, procedure and room</li>
-                <li><Check size={16} />A confidence level and a data source on every estimate</li>
-                <li><Check size={16} />Likely extra expenses called out, not hidden</li>
-                <li><Check size={16} />Government, private and corporate hospitals side by side</li>
-              </ul>
-              <Link href={cta[0]} className="ld-btn">Try the estimator<span className="ld-arrow"><ArrowUpRight size={16} /></span></Link>
-            </div>
-            <div className="ld-cost-vis">
-              <div className="ld-cost-img"><img data-par src="/landing/room.jpg" alt="A clean hospital room" width="1600" height="1067" loading="lazy" /></div>
-              <div className="ld-est">
-                <div className="ld-est-head"><b>Orthopaedic consult + X-ray</b><span>Tier 2 city</span></div>
-                {[["Consultation", "₹300 – ₹700", 42], ["X-ray", "₹400 – ₹900", 56], ["Follow-up visit", "₹300 – ₹600", 36]].map(([l, r, w]) => (
-                  <div className="ld-est-row" key={l}>
-                    <div><span>{l}</span><em>{r}</em></div>
-                    <div className="ld-track"><i className="ld-bar-i" style={{ width: `${w}%` }} /></div>
-                  </div>
-                ))}
-                <div className="ld-est-total"><span>Likely total</span><b>₹1,000 – ₹2,200</b></div>
-                <div className="ld-est-meta"><span><ShieldCheck size={14} />Confidence <b>High</b></span><span>Source <b>NuroCare demo data</b></span></div>
-                <div className="ld-est-types">{[["Government", "₹300 – ₹800"], ["Private", "₹1,000 – ₹2,200"], ["Corporate", "₹2,000 – ₹4,000"]].map(([t, v], i) => <span key={t} className={i === 1 ? "on" : ""}>{t}<b>{v}</b></span>)}</div>
-                <small>Illustrative example. Real estimates show their data source and confidence.</small>
-              </div>
             </div>
           </div>
         </section>
