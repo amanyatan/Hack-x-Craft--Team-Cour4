@@ -94,6 +94,13 @@ export default function Landing() {
     fitHero();
     window.addEventListener("resize", fitHero);
 
+    // top pill nav only on the hero; once the page scrolls it slides up and the bottom dock takes over (and back again at the top).
+    // A plain class driven by scrollY, with !important rules in landing.css, so no intro animation or refresh can bring the pill back.
+    const topDock = el.querySelector(".ld-dock");
+    const syncBars = () => { const away = window.scrollY > 40; el.classList.toggle("ld-away", away); topDock.classList.toggle("on", away); };
+    window.addEventListener("scroll", syncBars, { passive: true });
+    syncBars();
+
     const mm = gsap.matchMedia();
     mm.add("(prefers-reduced-motion: no-preference)", () => {
       const q = (s) => el.querySelectorAll(s);
@@ -129,14 +136,7 @@ export default function Landing() {
       gsap.utils.toArray(".ld-bar-i").forEach((b) => gsap.fromTo(b, { scaleX: 0 }, { scaleX: 1, duration: 1.4, ease: "power3.out", scrollTrigger: st(b, { start: "top 92%", once: true }) }));
       gsap.from(".ld-est-total", { opacity: 0, y: 14, duration: 0.8, delay: 0.5, scrollTrigger: st(".ld-est", { start: "top 80%", once: true }) });
 
-      // ---- top pill nav and bottom dock swap places: the pill is only for the hero, scrolling away brings the dock up
       const dock = el.querySelector(".ld-dock");
-      const swap = (away) => {
-        gsap.to(".ld-pillnav", { yPercent: away ? -160 : 0, opacity: away ? 0 : 1, duration: 0.45, ease: "power3.out", overwrite: "auto" });
-        el.querySelector(".ld-pillnav").style.pointerEvents = away ? "none" : "";
-        dock.classList.toggle("on", away);
-      };
-      ScrollTrigger.create({ start: 40, end: "max", onToggle: (self) => swap(self.isActive) });
       // the hero stays put while the iris text slides over it, and darkens as it is covered
       gsap.to(".ld-hero-shade", { opacity: 0.55, ease: "none", scrollTrigger: st(".ld-ir", { start: "top bottom", end: "top top", scrub: true }) });
       DOCK.forEach(([id]) => {
@@ -154,6 +154,7 @@ export default function Landing() {
     return () => {
       window.removeEventListener("load", refresh);
       window.removeEventListener("resize", fitHero);
+      window.removeEventListener("scroll", syncBars);
       mm.revert();
       gsap.ticker.remove(tick);
       lenis.destroy();
