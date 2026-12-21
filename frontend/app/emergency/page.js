@@ -17,12 +17,12 @@ const second = (t) => { const [h, m] = t.split(":").map(Number); return `${Strin
 function CheckIn() {
   const [d, setD] = useState(null);
   const [f, setF] = useState({ enabled: false, phone: "", language: "hi", interval_hours: 24, first_time: "09:00", contact_name: "", contact_relation: "", contact_phone: "", consent: false, contact_consent: false });
-  const [msg, setMsg] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(""), [offline, setOffline] = useState(false);
   const load = useCallback(() => api("/checkin").then((r) => {
-    setD(r);
+    setD(r); setOffline(false);
     if (r.settings) { const s = r.settings; setF({ enabled: s.enabled, phone: (s.phone || "").replace("+91", ""), language: s.language, interval_hours: s.interval_hours, first_time: s.first_time, contact_name: s.contact_name || "", contact_relation: s.contact_relation || "", contact_phone: (s.contact_phone || "").replace("+91", ""), consent: !!s.consent_at, contact_consent: !!s.contact_consent_at }); }
     else if (r.ready[0]) setF((x) => ({ ...x, language: r.ready.includes(x.language) ? x.language : r.ready[0] }));
-  }).catch((e) => setErr(e.message)), []);
+  }).catch(() => setOffline(true)), []); // a failed background refresh is not an error of the user's action: show a quiet note and try again
   useEffect(() => { load(); const t = setInterval(load, 20000); return () => clearInterval(t); }, [load]);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
 
@@ -41,6 +41,7 @@ function CheckIn() {
         <div><h2 style={{ margin: 0 }}>Safety check-in calls</h2>
           <p className="muted" style={{ margin: ".25rem 0 0" }}>A voice agent phones you every 12 or 24 hours and asks if you are well and have taken your medicines. If you do not pick up, it tries {d.max_tries} times, {d.retry_gap_min} minutes apart. After that it phones the person you trust, so someone checks on you.</p></div>
       </div>
+      {offline && <div className="alert warn small">Reconnecting to the server… your saved settings are safe. This can take up to a minute if the server was asleep.</div>}
       {none && <div className="alert warn small">The check-in voice agents are not published yet, so calls cannot be switched on.</div>}
 
       <div className="ec-flow">

@@ -3,13 +3,26 @@ const BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export const getToken = () => (typeof window === "undefined" ? null : localStorage.getItem("token"));
 
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const OFFLINE = "Could not reach the server. It may be waking up, so please try again in a few seconds.";
+
+// A free server host goes to sleep when idle and needs up to a minute to wake: reads (GET) quietly try again, writes tell the user what happened.
 export async function api(path, { method = "GET", body } = {}) {
   const t = getToken();
-  const res = await fetch(`${BASE}/api${path}`, {
-    method,
-    headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await fetch(`${BASE}/api${path}`, {
+        method,
+        headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      break;
+    } catch {
+      if (method !== "GET" || attempt >= 2) throw new Error(OFFLINE);
+      await wait(attempt ? 6000 : 2500);
+    }
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data;

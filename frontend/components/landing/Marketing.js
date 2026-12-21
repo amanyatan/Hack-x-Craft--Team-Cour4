@@ -9,7 +9,7 @@ import "./landing.css";
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
 
 // the top nav of the public site (also used by the landing page itself)
-export const SITE_NAV = [["/", "Home"], ["/why-we-are-better", "Why we are better"], ["/about", "About"]];
+export const SITE_NAV = [["/", "Home"], ["/why-we-are-better", "Why we are better"], ["/about", "About"], ["/pricing", "Pricing"]];
 
 export function SiteNav({ active }) {
   const [menu, setMenu] = useState(false);

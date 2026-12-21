@@ -455,6 +455,23 @@ app.post("/api/verify-claim", wrap(async (req, res) => {
   res.json({ risk, flags, price, note: "Heuristic check, not proof of fraud. Verify the provider with your state medical council / NABH listing." });
 }));
 
+// ---------- pricing page: waitlist and pilot requests (public, no login) ----------
+const LEAD_KINDS = ["plus", "family", "clinic", "organisation", "programme", "other"];
+app.post("/api/leads", rateLimit({ windowMs: 60 * 60_000, limit: 8, message: { error: "Too many requests from this network. Please try again later." } }), wrap(async (req, res) => {
+  const b = req.body || {};
+  if (b.website) return res.json({ ok: true }); // hidden field that only bots fill in
+  const kind = LEAD_KINDS.includes(b.kind) ? b.kind : "other", name = String(b.name || "").trim().slice(0, 80);
+  const email = String(b.email || "").trim().toLowerCase().slice(0, 120), phone = b.phone ? REM.normPhone(b.phone) : null;
+  if (!name) return bad(res, "Please tell us your name");
+  if (!email && !phone) return bad(res, "Add an email or a mobile number so we can reach you");
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return bad(res, "That email does not look right");
+  if (b.phone && !phone) return bad(res, "Enter a valid 10-digit mobile number");
+  if (!b.consent) return bad(res, "Please agree that we may contact you about this request");
+  await q("INSERT INTO leads(kind,name,organisation,email,phone,message) VALUES($1,$2,$3,$4,$5,$6)", [kind, name, String(b.organisation || "").trim().slice(0, 120) || null, email || null, phone, String(b.message || "").trim().slice(0, 1000) || null]);
+  res.json({ ok: true });
+}));
+app.get("/api/admin/leads", auth, admin, wrap(async (_, res) => res.json(await q("SELECT id,kind,name,organisation,email,phone,message,created_at FROM leads ORDER BY id DESC LIMIT 200"))));
+
 // ---------- reports ----------
 app.post("/api/reports", auth, wrap(async (req, res) => {
   const text = (req.body?.text || "").toString().slice(0, 20000);

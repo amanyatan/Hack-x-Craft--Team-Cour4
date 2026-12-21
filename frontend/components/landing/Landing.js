@@ -18,7 +18,7 @@ import "./landing.css";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
 
-const NAV = [["/", "Home"], ["/why-we-are-better", "Why we are better"], ["/about", "About"]];
+const NAV = [["/", "Home"], ["/why-we-are-better", "Why we are better"], ["/about", "About"], ["/pricing", "Pricing"]];
 const DOCK = [["top", "Overview", Sparkles], ["how", "How it works", Stethoscope], ["features", "Features", LayoutGrid], ["voice", "Voice", Mic], ["safety", "Safety", ShieldCheck]];
 
 const STEPS = [
@@ -322,7 +322,7 @@ export default function Landing() {
           <div className="ld-foot-top">
             <a href="#top" className="ld-logo" onClick={(e) => go(e, "top")}><img className="ld-mark" src="/logo.svg" alt="" width={38} height={38} />NuroCare</a>
             <nav>
-              <Link href="/why-we-are-better">Why we are better</Link><Link href="/about">About</Link>
+              <Link href="/why-we-are-better">Why we are better</Link><Link href="/about">About</Link><Link href="/pricing">Pricing</Link>
               {user ? <Link href="/dashboard">Dashboard</Link> : <><Link href="/login">Log in</Link><Link href="/signup">Sign up</Link></>}
             </nav>
           </div>

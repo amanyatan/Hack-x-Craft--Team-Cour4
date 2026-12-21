@@ -46,7 +46,7 @@ export default function Shell({ children }) {
   const refresh = useCallback(() => { if (user) api("/dashboard").then(setData).catch(() => {}); }, [user]);
   useEffect(() => { refresh(); }, [refresh, path]);
 
-  useEffect(() => { if (ready && user && ["/", "/why-we-are-better", "/about"].includes(path)) router.replace("/dashboard"); }, [ready, user, path, router]);
+  useEffect(() => { if (ready && user && ["/", "/why-we-are-better", "/about", "/pricing"].includes(path)) router.replace("/dashboard"); }, [ready, user, path, router]);
 
   const groups = useMemo(() => (user?.role === "admin" ? [...GROUPS, ["Admin", [["/admin", "Admin panel", Settings]]]] : GROUPS), [user]);
   const flat = groups.flatMap(([, l]) => l);
@@ -86,7 +86,7 @@ export default function Shell({ children }) {
   }, [tray]);
 
   // the landing page brings its own header, footer and smooth scrolling, so it renders on its own for everyone (inside the workspace frame it could not scroll the window)
-  if (["/", "/why-we-are-better", "/about"].includes(path)) {
+  if (["/", "/why-we-are-better", "/about", "/pricing"].includes(path)) {
     // signed-in users stay in the workspace: the public pages are for visitors (log out to see them)
     if (ready && user) return null;
     return <>{children}</>;
