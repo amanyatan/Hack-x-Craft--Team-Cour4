@@ -564,3 +564,16 @@ html.lenis, html.lenis body { height: auto; }
 .ld-xh-card b { font-size: 1.05rem; color: #fff; }
 .ld-xh-card span { color: rgb(234 246 238 / .82); font-size: .95rem; }
 @media (max-width: 767px) { .ld-xh { height: 300svh; } .ld-xh-card .ld-h2 { font-size: 1.9rem; } .ld-xh-card { gap: 1.1rem; } }
+
+/* ---------- calmer hero, node features, clearer safety text, pinned FAQ ---------- */
+.ld-hero-copy { gap: 2.2rem; }
+.ld-hero-copy .ld-cta-row { margin-top: .5rem; }
+.ld-nd em { font-style: normal; font-size: .72rem; color: var(--ld-mut); white-space: nowrap; }
+.ld-also .ld-nodes { margin-top: 2rem; margin-bottom: 0; }
+@media (max-width: 600px) { .ld-nd em { display: none; } }
+.ld-xh-card .ld-h2 { font-size: clamp(1.9rem, 4.4vw, 3.4rem); }
+.ld-xh-card li { align-items: center; }
+.ld-xh-card li b { font-size: clamp(1.05rem, 1.7vw, 1.3rem); font-weight: 600; }
+.ld-pin { position: sticky; top: 0; z-index: 0; min-height: 100svh; display: grid; align-items: center; background: var(--ld-bg); }
+.ld-last { position: relative; z-index: 1; background: var(--ld-bg); padding-top: clamp(2rem, 4vw, 4rem); }
+@media (max-width: 600px) { .ld-nd b { white-space: normal; max-width: 74px; line-height: 1.15; } }

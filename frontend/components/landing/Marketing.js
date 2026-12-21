@@ -88,3 +88,24 @@ export function CtaBlock({ user, title, text }) {
     </Reveal>
   );
 }
+
+// nodes around a hub (the NuroCare logo): [Icon, label, sub, x, y, side]; a beam runs along each line toward or away from the centre
+const path = (x, y, side) => (side === "l" ? `M${x} ${y} C 300 ${y}, 300 220, 500 220` : `M500 220 C 700 220, 700 ${y}, ${x} ${y}`);
+export function NodeMap({ nodes, label }) {
+  return (
+    <Reveal className="ld-nodes" aria-label={label}>
+      <svg viewBox="0 0 1000 440" preserveAspectRatio="none" aria-hidden="true">
+        {nodes.map(([, , , x, y, s], i) => (
+          <g key={i}>
+            <path d={path(x, y, s)} className="ld-nd-line" pathLength="100" />
+            <path d={path(x, y, s)} className="ld-nd-beam" pathLength="100" style={{ animationDelay: `${i * 0.55}s` }} />
+          </g>
+        ))}
+      </svg>
+      <span className="ld-nd ld-nd-hub" style={{ left: "50%", top: "50%" }}><img src="/logo.svg" alt="" width={44} height={44} /><b>NuroCare</b></span>
+      {nodes.map(([Icon, name, sub, x, y], i) => (
+        <span className="ld-nd" key={name} style={{ left: `${x / 10}%`, top: `${(y / 440) * 100}%`, animationDelay: `${i * 0.3}s` }}><Icon size={22} /><b>{name}</b>{sub && <em>{sub}</em>}</span>
+      ))}
+    </Reveal>
+  );
+}

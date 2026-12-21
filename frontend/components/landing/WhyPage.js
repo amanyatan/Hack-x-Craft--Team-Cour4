@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { BarChart3, Check, FileText, IndianRupee, Mic, PhoneCall, Wallet, X } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
-import { PageShell, Reveal, CtaBlock } from "./Marketing";
+import { PageShell, Reveal, CtaBlock, NodeMap } from "./Marketing";
 
 const FEATURES = [
   [Mic, "Voice-to-voice assistant", "Talk, do not type. Asha listens and answers out loud in Hindi, English and other Indian languages, in about a second. She finds nearby doctors and clinics, tells you the closest ones and opens the booking screen."],
@@ -24,31 +24,10 @@ const ROWS = [
   ["Your data", "Consent-based, export or delete any time", "Varies"],
 ];
 
-// nodes around the hub; the beam on each path travels toward or away from the centre
 const NODES = [
-  [Mic, "Voice agent", 100, 70, "l"], [PhoneCall, "Reminder calls", 100, 220, "l"], [BarChart3, "Clinic data", 100, 370, "l"],
-  [IndianRupee, "Cost ranges", 900, 70, "r"], [FileText, "Reports", 900, 220, "r"], [Wallet, "Expenses", 900, 370, "r"],
+  [Mic, "Voice agent", "Talks in your language", 100, 70, "l"], [PhoneCall, "Reminder calls", "Calls you for medicines", 100, 220, "l"], [BarChart3, "Clinic data", "Exact breakdowns", 100, 370, "l"],
+  [IndianRupee, "Cost ranges", "Itemised, with sources", 900, 70, "r"], [FileText, "Reports", "Explained simply", 900, 220, "r"], [Wallet, "Expenses", "Budget and calendar", 900, 370, "r"],
 ];
-const path = (x, y, side) => (side === "l" ? `M${x} ${y} C 300 ${y}, 300 220, 500 220` : `M500 220 C 700 220, 700 ${y}, ${x} ${y}`);
-
-function NodeMap() {
-  return (
-    <Reveal className="ld-nodes" aria-label="NuroCare connects voice, reminders, clinic data, costs, reports and expenses">
-      <svg viewBox="0 0 1000 440" preserveAspectRatio="none" aria-hidden="true">
-        {NODES.map(([, , x, y, s], i) => (
-          <g key={i}>
-            <path d={path(x, y, s)} className="ld-nd-line" pathLength="100" />
-            <path d={path(x, y, s)} className="ld-nd-beam" pathLength="100" style={{ animationDelay: `${i * 0.55}s` }} />
-          </g>
-        ))}
-      </svg>
-      <span className="ld-nd ld-nd-hub" style={{ left: "50%", top: "50%" }}><img src="/logo.svg" alt="" width={44} height={44} /><b>NuroCare</b></span>
-      {NODES.map(([Icon, label, x, y], i) => (
-        <span className="ld-nd" key={label} style={{ left: `${x / 10}%`, top: `${(y / 440) * 100}%`, animationDelay: `${i * 0.3}s` }}><Icon size={22} /><b>{label}</b></span>
-      ))}
-    </Reveal>
-  );
-}
 
 export default function WhyPage() {
   const { user } = useAuth() || {};
@@ -63,7 +42,7 @@ export default function WhyPage() {
 
       <section className="ld-sec ld-pg-sec">
         <div className="ld-wrap">
-          <NodeMap />
+          <NodeMap nodes={NODES} label="NuroCare connects voice, reminders, clinic data, costs, reports and expenses" />
           <div className="ld-pg-grid">
             {FEATURES.map(([Icon, t, d], i) => (
               <Reveal as="article" delay={(i % 3) * 90} className="ld-pg-card" key={t}>

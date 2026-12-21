@@ -13,6 +13,7 @@ import Loader from "./Loader";
 import Iris from "./Iris";
 import FeaturePanel from "./FeaturePanel";
 import ExpandHero from "./ExpandHero";
+import { NodeMap } from "./Marketing";
 import "./landing.css";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
@@ -186,29 +187,12 @@ export default function Landing() {
                 <span className="ld-hl"><span className="ld-g">The likely cost.</span></span>
                 <span className="ld-hl"><span>Before you walk in.</span></span>
               </h1>
-              <p className="ld-lead ld-fade">NuroCare helps patients in Tier 2 and Tier 3 India find the right specialist, compare hospitals and see an itemised cost range, in English and हिन्दी.</p>
               <div className="ld-cta-row ld-fade">
                 <Link href={cta[0]} className="ld-btn">{cta[1]}<span className="ld-arrow"><ArrowUpRight size={16} /></span></Link>
-                <a href="#how" className="ld-btn ld-btn-line" onClick={(e) => go(e, "how")}>See how it works</a>
               </div>
-              <ul className="ld-trust ld-fade">
-                <li><Check size={15} />Indicative, never final</li>
-                <li><Check size={15} />No diagnoses</li>
-                <li><Check size={15} />Privacy-first</li>
-              </ul>
             </div>
             <div className="ld-hero-vis">
               <div className="ld-heroimg"><img src="/landing/hero-family.jpg" alt="A family of four smiling together" width="1600" height="1067" fetchPriority="high" /></div>
-              <div className="ld-fp ld-fp-a"><div className="ld-float ld-card-w">
-                <span className="ld-ic ld-ic-r"><Siren size={18} /></span>
-                <div><b>Emergency words detected</b><small>Call 108 / 112 right away</small></div>
-              </div></div>
-              <div className="ld-fp ld-fp-b"><div className="ld-float ld-card-g">
-                <small>Likely cost · illustrative</small>
-                <b>₹1,000 – ₹2,200</b>
-                <span>Orthopaedic consult + X-ray</span>
-              </div></div>
-              <div className="ld-fp ld-fp-c"><div className="ld-float ld-chip"><MessageSquare size={15} />EN · हिन्दी</div></div>
             </div>
           </div>
         </section>
@@ -244,13 +228,13 @@ export default function Landing() {
             <div className="ld-head" data-rv>
               <h2 className="ld-h2">Everything between &ldquo;I feel unwell&rdquo; and &ldquo;I know what to expect&rdquo;.</h2>
             </div>
-            <ul className="ld-also-row" data-rvs>
-              <li><MessageSquare size={22} /><b>Symptom chat</b><span>Right specialty, emergency alerts</span></li>
-              <li><MapPin size={22} /><b>Find a doctor</b><span>Nearby, by specialty and price</span></li>
-              <li><Scale size={22} /><b>Compare hospitals</b><span>Ranked, with the reasons</span></li>
-              <li><FileText size={22} /><b>Report summaries</b><span>Plain language, 10 languages</span></li>
-              <li><ClipboardList size={22} /><b>Plan and track</b><span>Budget, tests, expenses</span></li>
-            </ul>
+            <NodeMap
+              label="NuroCare features: symptom chat, find a doctor, compare hospitals, cost estimates, report summaries, plan and track"
+              nodes={[
+                [MessageSquare, "Symptom chat", "Right specialty, emergency alerts", 100, 70, "l"], [MapPin, "Find a doctor", "Nearby, by specialty and price", 100, 220, "l"], [Scale, "Compare hospitals", "Ranked, with the reasons", 100, 370, "l"],
+                [IndianRupee, "Cost estimates", "Itemised ranges and sources", 900, 70, "r"], [FileText, "Report summaries", "Plain language, 10 languages", 900, 220, "r"], [ClipboardList, "Plan and track", "Budget, tests, expenses", 900, 370, "r"],
+              ]}
+            />
           </div>
         </section>
 
@@ -296,22 +280,22 @@ export default function Landing() {
         </section>
 
         {/* ---------- safety: a video that grows to fill the window as you scroll ---------- */}
-        <ExpandHero id="safety" src="/landing/waterfall.mp4" titleA="Calm guidance," titleB="never a diagnosis." hint="Scroll to expand">
+        <ExpandHero id="safety" src="/landing/doctor.mp4" titleA="NuroCare guides." titleB="Doctors diagnose." hint="Scroll to expand">
           <div className="ld-xh-card">
-            <h2 className="ld-h2">A navigation aid, not a doctor.</h2>
+            <h2 className="ld-h2">It points you to the right doctor. It never plays doctor.</h2>
             <ul>
-              <li><Stethoscope size={20} /><div><b>No diagnoses, no prescriptions</b><span>It tells you which kind of doctor to see, never what disease you have.</span></div></li>
-              <li><Siren size={20} /><div><b>Emergencies come first</b><span>Words like chest pain trigger an instant 108 / 112 alert.</span></div></li>
-              <li><ShieldCheck size={20} /><div><b>Your data, your call</b><span>Stored only with your consent. Export or delete any time.</span></div></li>
+              <li><Stethoscope size={20} /><b>No diagnosis, no medicine advice</b></li>
+              <li><Siren size={20} /><b>Chest pain or an emergency? 108 / 112 shows first</b></li>
+              <li><ShieldCheck size={20} /><b>Your health data stays yours: export or delete any time</b></li>
             </ul>
           </div>
         </ExpandHero>
 
         {/* ---------- faq ---------- */}
-        <section className="ld-sec ld-faq-sec">
+        <section className="ld-sec ld-faq-sec ld-pin">
           <div className="ld-wrap ld-faq">
-            <div data-rv><h2 className="ld-h2">Questions, answered.</h2></div>
-            <div data-rvs>
+            <div><h2 className="ld-h2">Questions, answered.</h2></div>
+            <div>
               {FAQ.map(([q, a]) => <details key={q}><summary>{q}<i className="ld-pm" /></summary><p>{a}</p></details>)}
             </div>
           </div>
