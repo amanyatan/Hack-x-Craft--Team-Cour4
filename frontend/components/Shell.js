@@ -77,6 +77,8 @@ export default function Shell({ children }) {
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); };
   }, [tray]);
 
+  // sign-in and sign-up show only the form: no sidebar, top bar or site menu, even if a session is still stored
+  if (path === "/login" || path === "/signup") return (<main className="auth-bare"><Link href="/" className="auth-logo"><Logo /> <span>MedNavigator</span></Link>{children}</main>);
   if (!ready || !user) return (<><Nav /><main className="wrap">{children}</main></>);
 
   const hits = q.trim() ? flat.filter(([, l]) => l.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : [];
