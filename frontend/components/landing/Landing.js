@@ -7,7 +7,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import {
   ArrowRight, ArrowUpRight, Check, ClipboardList, FileText, IndianRupee, LayoutGrid, MapPin, Menu, MessageSquare, Scale,
-  ShieldCheck, Siren, Sparkles, Stethoscope, X,
+  LogIn, ShieldCheck, Siren, Sparkles, Stethoscope, X,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import Loader from "./Loader";
@@ -129,9 +129,14 @@ export default function Landing() {
       gsap.utils.toArray(".ld-bar-i").forEach((b) => gsap.fromTo(b, { scaleX: 0 }, { scaleX: 1, duration: 1.4, ease: "power3.out", scrollTrigger: st(b, { start: "top 92%", once: true }) }));
       gsap.from(".ld-est-total", { opacity: 0, y: 14, duration: 0.8, delay: 0.5, scrollTrigger: st(".ld-est", { start: "top 80%", once: true }) });
 
-      // ---- dock: shows after the hero, highlights the section in view
+      // ---- top pill nav and bottom dock swap places: the pill is only for the hero, scrolling away brings the dock up
       const dock = el.querySelector(".ld-dock");
-      ScrollTrigger.create({ trigger: ".ld-ir", start: "top 40%", onEnter: () => dock.classList.add("on"), onLeaveBack: () => dock.classList.remove("on") });
+      const swap = (away) => {
+        gsap.to(".ld-pillnav", { yPercent: away ? -160 : 0, opacity: away ? 0 : 1, duration: 0.45, ease: "power3.out", overwrite: "auto" });
+        el.querySelector(".ld-pillnav").style.pointerEvents = away ? "none" : "";
+        dock.classList.toggle("on", away);
+      };
+      ScrollTrigger.create({ start: 40, end: "max", onToggle: (self) => swap(self.isActive) });
       // the hero stays put while the iris text slides over it, and darkens as it is covered
       gsap.to(".ld-hero-shade", { opacity: 0.55, ease: "none", scrollTrigger: st(".ld-ir", { start: "top bottom", end: "top top", scrub: true }) });
       DOCK.forEach(([id]) => {
@@ -139,7 +144,7 @@ export default function Landing() {
         if (!sec) return;
         ScrollTrigger.create({
           trigger: sec, start: "top 55%", end: "bottom 55%",
-          onToggle: (s) => { if (s.isActive) dock.querySelectorAll("a").forEach((a) => a.classList.toggle("on", a.dataset.sec === id)); },
+          onToggle: (s) => { if (s.isActive) dock.querySelectorAll("a[data-sec]").forEach((a) => a.classList.toggle("on", a.dataset.sec === id)); },
         });
       });
     });
@@ -380,6 +385,8 @@ export default function Landing() {
       {/* ---------- dock ---------- */}
       <nav className="ld-dock" aria-label="Jump to section">
         {DOCK.map(([id, l, Icon], i) => <a key={id} href={`#${id}`} data-sec={id} className={i === 0 ? "on" : ""} onClick={(e) => go(e, id)}><Icon size={18} /><span>{l}</span></a>)}
+        <i className="ld-dock-sep" aria-hidden />
+        <Link href={user ? "/dashboard" : "/login"} className="ld-dock-login"><LogIn size={18} /><span>{user ? "Dashboard" : "Log in"}</span></Link>
       </nav>
     </div>
   );
