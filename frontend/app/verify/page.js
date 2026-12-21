@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { api, inr } from "@/lib/api";
 import TreatmentSelect from "@/components/TreatmentSelect";
+import Select from "@/components/Select";
 
 export default function Verify() {
   const [f, setF] = useState({ text: "", treatmentId: null, tier: 2, type: "private", quoted: "" });
@@ -19,8 +20,8 @@ export default function Verify() {
       <div className="row">
         <div style={{ flex: 2 }}><label>Treatment quoted (optional)</label><TreatmentSelect value={f.treatmentId} onChange={(v) => setF({ ...f, treatmentId: v })} /></div>
         <div><label>Quoted price ₹</label><input type="number" min="0" value={f.quoted} onChange={(e) => setF({ ...f, quoted: e.target.value })} /></div>
-        <div><label>Tier</label><select value={f.tier} onChange={(e) => setF({ ...f, tier: e.target.value })}><option value={1}>1</option><option value={2}>2</option><option value={3}>3</option></select></div>
-        <div><label>Type</label><select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}><option value="government">Government</option><option value="private">Private</option><option value="corporate">Corporate</option></select></div>
+        <div><label>Tier</label><Select value={f.tier} onChange={(e) => setF({ ...f, tier: e.target.value })}><option value={1}>1</option><option value={2}>2</option><option value={3}>3</option></Select></div>
+        <div><label>Type</label><Select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}><option value="government">Government</option><option value="private">Private</option><option value="corporate">Corporate</option></Select></div>
         <button className="btn" onClick={go} disabled={!f.text.trim() && !(f.treatmentId && f.quoted)}>Check</button></div>
       {err && <p className="err">{err}</p>}
     </div>

@@ -1,48 +1,156 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Sparkles, CalendarCheck, LayoutDashboard, MessageSquare, IndianRupee, MapPin, Scale, Stethoscope, FlaskConical, Wallet, Pill, ClipboardList, FileText, ShieldCheck, Siren, Settings, PanelLeft, Moon, Sun, LogOut, Menu } from "lucide-react";
+import { Sparkles, CalendarCheck, LayoutDashboard, MessageSquare, IndianRupee, MapPin, Scale, Stethoscope, FlaskConical, Wallet, Pill, ClipboardList, FileText, ShieldCheck, Siren, Settings, Moon, Sun, Bell, Search, Flag, Ellipsis, X, UserRound } from "lucide-react";
+import { api } from "@/lib/api";
 import { useAuth } from "./AuthProvider";
+import { DashContext } from "./dashContext";
 import Nav from "./Nav";
 
-const ITEMS = [
-  ["/ask-ai", "Ask AI", Sparkles], ["/compare", "Compare hospitals", Scale], ["/find-doctor", "Find my doctor", Stethoscope], ["/tests", "Tests and budget", FlaskConical], ["/expenses", "Medical expenses", Wallet], ["/reminders", "Medicine reminders", Pill], ["/appointments", "Appointments", CalendarCheck], ["/dashboard", "Dashboard", LayoutDashboard], ["/assistant", "Text chat", MessageSquare], ["/estimate", "Cost estimator", IndianRupee],
-  ["/hospitals", "Hospitals", MapPin], ["/plans", "Plans", ClipboardList], ["/reports", "Report summary", FileText], ["/verify", "Verify claims", ShieldCheck], ["/emergency", "Emergency", Siren],
+// Dashboard first, then grouped by what the user is doing. Order = priority.
+const GROUPS = [
+  ["Menu", [["/dashboard", "Dashboard", LayoutDashboard]]],
+  ["Care", [["/ask-ai", "AI Voice Assistant", Sparkles], ["/find-doctor", "Find a Doctor", Stethoscope], ["/appointments", "Appointments", CalendarCheck]]],
+  ["My health", [["/reports", "Report Explainer", FileText], ["/expenses", "Medical Expenses", Wallet], ["/tests", "Lab Tests & Budget", FlaskConical], ["/reminders", "Medicine Reminders", Pill]]],
+  ["Compare & plan", [["/compare", "Hospital Comparison", Scale], ["/estimate", "Cost Estimator", IndianRupee], ["/hospitals", "Hospital Directory", MapPin], ["/plans", "Care Plans", ClipboardList], ["/verify", "Verify a Quote", ShieldCheck], ["/assistant", "Text Assistant", MessageSquare]]],
+  ["General", [["/emergency", "Emergency", Siren], ["/profile", "Profile & privacy", UserRound]]],
 ];
+const PHONE_MAIN = [["/dashboard", "Dashboard", LayoutDashboard], ["/ask-ai", "Voice", Sparkles], ["/expenses", "Expenses", Wallet]];
+
+export const Logo = ({ className }) => (
+  <svg viewBox="0 0 32 32" className={className} fill="none" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3.5" y="3.5" width="25" height="25" rx="8.5" /><path d="M16 23.5v-9" /><path d="M16 16c0-4.2 2.9-6.9 7-6.9 0 4.2-2.9 6.9-7 6.9Z" /><path d="M16 19c0-3.3-2.3-5.4-5.6-5.4 0 3.3 2.3 5.4 5.6 5.4Z" />
+  </svg>
+);
+const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+const lbl = (t) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+const inr = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
 
 export default function Shell({ children }) {
   const { user, ready, logout } = useAuth();
   const path = usePathname();
   const router = useRouter();
-  const [collapsed, setCollapsed] = useState(false);
-  const [open, setOpen] = useState(false);
   const [dark, setDark] = useState(false);
+  const [data, setData] = useState(null);
+  const [q, setQ] = useState("");
+  const [tray, setTray] = useState(false);
+  const [more, setMore] = useState(false);
+  const [read, setRead] = useState([]);
+  const navRef = useRef(null), railRef = useRef(null), linkRefs = useRef({}), bellRef = useRef(null), trayRef = useRef(null);
 
-  useEffect(() => { setDark(localStorage.getItem("theme") === "dark"); setCollapsed(localStorage.getItem("sb") === "1"); }, []);
+  useEffect(() => { setDark(localStorage.getItem("theme") === "dark"); try { setRead(JSON.parse(localStorage.getItem("read-notes") || "[]")); } catch {} }, []);
   useEffect(() => { document.documentElement.dataset.theme = dark ? "dark" : "light"; localStorage.setItem("theme", dark ? "dark" : "light"); }, [dark]);
-  useEffect(() => { setOpen(false); }, [path]);
+  useEffect(() => { setMore(false); setTray(false); setQ(""); }, [path]);
+  const refresh = useCallback(() => { if (user) api("/dashboard").then(setData).catch(() => {}); }, [user]);
+  useEffect(() => { refresh(); }, [refresh, path]);
+
+  const groups = useMemo(() => (user?.role === "admin" ? [...GROUPS, ["Admin", [["/admin", "Admin panel", Settings]]]] : GROUPS), [user]);
+  const flat = groups.flatMap(([, l]) => l);
+  const active = flat.find(([h]) => path.startsWith(h))?.[0];
+
+  // the green rail follows the active link
+  useLayoutEffect(() => {
+    const el = linkRefs.current[active], rail = railRef.current;
+    if (!el || !rail) return;
+    rail.style.transform = `translateY(${el.offsetTop + (el.offsetHeight - 40) / 2}px)`; rail.style.opacity = 1;
+  }, [active, ready, user, data]);
+
+  // notifications are built from the dashboard data
+  const notes = useMemo(() => {
+    if (!data) return [];
+    const n = [], e = data.expenses, r = data.reminders;
+    if (e.budget != null && e.total > e.budget) n.push({ id: `over-${data.month}`, href: "/expenses", text: <><b>Over budget</b> by {inr(e.total - e.budget)} this month</>, ago: "this month" });
+    if (r?.enabled && r.next) n.push({ id: `rem-${r.next.when}-${r.next.time}`, href: "/reminders", text: <>Next medicine reminder call <b>{r.next.when} at {lbl(r.next.time)}</b></>, ago: "reminder" });
+    for (const a of data.appointments.upcoming.slice(0, 2)) n.push({ id: `ap-${a.id}`, href: "/appointments", text: <>Appointment at <b>{a.clinic_name}</b> on {new Date(a.scheduled_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</>, ago: a.status });
+    const last = data.reports[data.reports.length - 1];
+    if (last?.abnormal) n.push({ id: `rep-${last.id}`, href: "/reports", text: <>Your latest report has <b>{last.abnormal} value{last.abnormal > 1 ? "s" : ""} to watch</b></>, ago: "report" });
+    return n;
+  }, [data]);
+  const unread = notes.filter((n) => !read.includes(n.id));
+  const markRead = () => { const ids = notes.map((n) => n.id); setRead(ids); localStorage.setItem("read-notes", JSON.stringify(ids)); };
+  useEffect(() => {
+    if (!tray) return;
+    const away = (e) => { if (!trayRef.current?.contains(e.target) && !bellRef.current?.contains(e.target)) setTray(false); };
+    const key = (e) => e.key === "Escape" && setTray(false);
+    document.addEventListener("pointerdown", away); document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); };
+  }, [tray]);
 
   if (!ready || !user) return (<><Nav /><main className="wrap">{children}</main></>);
 
-  const items = user.role === "admin" ? [...ITEMS, ["/admin", "Admin", Settings]] : ITEMS;
-  const toggle = () => setCollapsed((c) => { localStorage.setItem("sb", c ? "0" : "1"); return !c; });
+  const hits = q.trim() ? flat.filter(([, l]) => l.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : [];
+  const e = data?.expenses, r = data?.reminders, pct = e?.budget ? Math.min(100, Math.round((e.total / e.budget) * 100)) : 0;
+  const moreOn = !PHONE_MAIN.some(([h]) => path.startsWith(h));
+
   return (
-    <div className={`shell ${collapsed ? "collapsed" : ""}`}>
-      <button className="burger" onClick={() => setOpen(!open)} aria-label="Menu"><Menu size={20} /></button>
-      <aside className={`side ${open ? "open" : ""}`}>
-        <div className="side-top"><Link href="/dashboard" className="logo">🩺 <span>MedNavigator</span></Link>
-          <button className="icon" onClick={toggle} aria-label="Collapse sidebar"><PanelLeft size={18} /></button></div>
-        <nav>
-          {items.map(([h, l, Icon]) => <Link key={h} href={h} className={path.startsWith(h) ? "on" : ""} title={l}><Icon size={19} /><span>{l}</span></Link>)}
-        </nav>
-        <div className="side-bot">
-          <button className="row-btn" onClick={() => setDark(!dark)}><span>{dark ? "Light mode" : "Dark mode"}</span>{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
-          <div className="who"><Link href="/profile" className="me"><b>{user.name}</b><small>{user.email}</small></Link>
-            <button className="icon" onClick={() => { logout(); router.push("/"); }} aria-label="Log out"><LogOut size={18} /></button></div>
+    <DashContext.Provider value={{ data, refresh }}>
+      <div className="shell">
+        <aside className="side" aria-label="Primary">
+          <Link href="/dashboard" className="logo"><Logo /> <span>MedNavigator</span></Link>
+          <div className="side-nav" ref={navRef}>
+            <span ref={railRef} className="rail" aria-hidden="true" style={{ opacity: 0 }} />
+            {groups.map(([g, list]) => (
+              <div key={g} className="grp" role="group" aria-label={g}>
+                <p className="nav-group">{g}</p>
+                {list.map(([h, l, Icon]) => (
+                  <Link key={h} href={h} ref={(el) => { linkRefs.current[h] = el; }} className={h === active ? "on" : ""} aria-current={h === active ? "page" : undefined}>
+                    <Icon />{l}{h === "/appointments" && data?.appointments.upcoming.length ? <span className="count">{data.appointments.upcoming.length}</span> : null}
+                  </Link>))}
+              </div>))}
+          </div>
+          <div className="side-card fy-swirl">
+            <span className="flag"><Flag size={14} /></span>
+            <p className="t">{e?.budget != null ? (e.total > e.budget ? "Over budget this month" : "Budget on track") : "Set a monthly budget"}</p>
+            <p className="s">{e ? `${inr(e.total)} spent${e.budget != null ? ` · ${pct}% of ${inr(e.budget)}` : ""}` : "Loading…"}</p>
+            <div className="meter"><i style={{ width: `${pct}%` }} /></div>
+            <Link className="go" href="/expenses">Open expenses</Link>
+          </div>
+        </aside>
+
+        <div className="main-col">
+          <header className="topbar">
+            <Link href="/dashboard" className="round mini-logo" aria-label="Dashboard"><Logo /></Link>
+            <form role="search" className="search" onSubmit={(ev) => { ev.preventDefault(); if (hits[0]) router.push(hits[0][0]); }}>
+              <label htmlFor="fy-search" className="sr-only" style={{ position: "absolute", left: -9999 }}>Search pages and features</label>
+              <Search aria-hidden="true" />
+              <input id="fy-search" type="search" autoComplete="off" placeholder="Search features" value={q} onChange={(ev) => setQ(ev.target.value)} onKeyDown={(ev) => ev.key === "Escape" && setQ("")} />
+              {hits.length > 0 && <div className="search-pop">{hits.map(([h, l, Icon], i) => <Link key={h} href={h} className={i === 0 ? "hi" : ""}><Icon />{l}</Link>)}</div>}
+            </form>
+            <div className="top-actions">
+              <button type="button" className="round" onClick={() => setDark(!dark)} aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}>{dark ? <Sun size={20} /> : <Moon size={20} />}</button>
+              <div style={{ position: "relative" }}>
+                <button ref={bellRef} type="button" className="round" aria-expanded={tray} aria-label={unread.length ? `Notifications, ${unread.length} new` : "Notifications"} onClick={() => setTray((o) => !o)}>
+                  <Bell size={20} />{unread.length > 0 && <span className="dot" />}
+                </button>
+                {tray && <div ref={trayRef} className="tray" role="dialog" aria-label="Notifications">
+                  <div className="hd"><b>Notifications</b><button type="button" onClick={markRead}>Mark all read</button></div>
+                  {notes.length ? notes.map((n) => <Link key={n.id} href={n.href} className={`it ${read.includes(n.id) ? "" : "un"}`} onClick={() => setTray(false)}><span>{n.text}<small>{n.ago}</small></span></Link>) : <p className="muted small" style={{ margin: 0 }}>You are all caught up.</p>}
+                </div>}
+              </div>
+              <button type="button" className="who" onClick={() => router.push("/profile")} aria-label={`Account for ${user.name}`}>
+                <span className="avatar" style={{ width: 44, height: 44, fontSize: 14 }}>{initials(user.name)}</span>
+                <span className="me"><b>{user.name}</b><small>{user.email}</small></span>
+              </button>
+            </div>
+          </header>
+          <main className="content fy-scroll"><div className="wrap">{children}</div></main>
         </div>
-      </aside>
-      <main className="content"><div className="wrap">{children}</div></main>
-    </div>
+
+        <div className="tabbar">
+          {more && <><button className="scrim" aria-label="Close" onClick={() => setMore(false)} />
+            <div className="more" role="dialog" aria-label="More pages">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "4px 8px" }}><b>More</b><button className="icon" onClick={() => setMore(false)} aria-label="Close"><X size={18} /></button></div>
+              {groups.map(([g, list]) => { const rest = list.filter(([h]) => !PHONE_MAIN.some(([m]) => m === h)); return rest.length ? <div key={g}><p className="g">{g}</p>{rest.map(([h, l, Icon]) => <Link key={h} href={h} className={h === active ? "on" : ""}><Icon size={19} />{l}</Link>)}</div> : null; })}
+              <p className="g">Account</p>
+              <a href="#" onClick={(ev) => { ev.preventDefault(); logout(); router.push("/"); }}>Log out</a>
+            </div></>}
+          <ul>
+            {PHONE_MAIN.map(([h, l, Icon]) => <li key={h}><Link href={h} className={path.startsWith(h) ? "on" : ""}><Icon size={20} />{l}</Link></li>)}
+            <li><button type="button" className={moreOn || more ? "on" : ""} aria-expanded={more} onClick={() => setMore((o) => !o)}><Ellipsis size={20} />More</button></li>
+          </ul>
+        </div>
+      </div>
+    </DashContext.Provider>
   );
 }

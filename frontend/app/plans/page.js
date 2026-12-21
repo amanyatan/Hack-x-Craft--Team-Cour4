@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { api, inr } from "@/lib/api";
 import { useRequireAuth } from "@/components/AuthProvider";
 import TreatmentSelect from "@/components/TreatmentSelect";
+import Select from "@/components/Select";
 
 function Plans() {
   const user = useRequireAuth();
@@ -55,7 +56,7 @@ function Plans() {
           <td style={i.done ? { textDecoration: "line-through", opacity: 0.6 } : undefined}>{i.title}<div className="small muted"><span className="pill">{i.kind}</span>{i.due_at && new Date(i.due_at).toLocaleString()}</div></td>
           <td className="r">{i.amount ? inr(i.amount) : ""}</td><td><button className="btn sm ghost" onClick={() => del(i)}>✕</button></td></tr>)}</tbody></table>
         <form onSubmit={add} className="grid mt"><h4 style={{ margin: 0 }}>Add item</h4>
-          <div className="row"><div><label>Type</label><select value={it.kind} onChange={(e) => setIt({ ...it, kind: e.target.value })}><option value="consultation">Consultation</option><option value="test">Test</option><option value="followup">Follow-up</option><option value="expense">Expense (paid)</option></select></div>
+          <div className="row"><div><label>Type</label><Select value={it.kind} onChange={(e) => setIt({ ...it, kind: e.target.value })}><option value="consultation">Consultation</option><option value="test">Test</option><option value="followup">Follow-up</option><option value="expense">Expense (paid)</option></Select></div>
             <div style={{ flex: 2 }}><label>Title</label><input required value={it.title} onChange={(e) => setIt({ ...it, title: e.target.value })} /></div></div>
           <div className="row"><div><label>Date & time (reminder)</label><input type="datetime-local" value={it.due_at} onChange={(e) => setIt({ ...it, due_at: e.target.value })} /></div>
             <div><label>Amount ₹</label><input type="number" min="0" value={it.amount} onChange={(e) => setIt({ ...it, amount: e.target.value })} /></div><button className="btn">Add</button></div>

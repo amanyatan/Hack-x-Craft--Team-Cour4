@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Printer, Plus, Trash2, Pencil, Wallet, X } from "lucide-react";
 import { api, inr } from "@/lib/api";
 import { useRequireAuth } from "@/components/AuthProvider";
+import Select from "@/components/Select";
 
 const CATS = { test: ["Test", "#2a6fdb"], consultation: ["Consultation", "#16a085"], treatment: ["Treatment", "#8e44ad"], operation: ["Operation", "#c0392b"], room: ["Room / stay", "#d9822b"], medicine: ["Medicine", "#0b7a75"], other: ["Other", "#7f8c8d"] };
 const pad = (n) => String(n).padStart(2, "0");
@@ -121,7 +122,7 @@ export default function Expenses() {
         </div>
 
         {form && <form onSubmit={save} className="grid no-print" style={{ marginTop: ".8rem", gap: ".6rem" }}>
-          <div className="row"><div><label>Type</label><select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{Object.entries(CATS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select></div>
+          <div className="row"><div><label>Type</label><Select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{Object.entries(CATS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</Select></div>
             <div><label>Date</label><input type="date" value={form.spent_on} onChange={(e) => setForm({ ...form, spent_on: e.target.value })} required /></div></div>
           <div><label>What was it?</label><input required maxLength={120} placeholder="e.g. Blood test (CBC), Knee surgery, Room charges" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
           <div><label>Hospital / clinic</label><input maxLength={120} value={form.hospital} onChange={(e) => setForm({ ...form, hospital: e.target.value })} /></div>

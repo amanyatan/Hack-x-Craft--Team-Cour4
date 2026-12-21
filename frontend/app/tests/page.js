@@ -5,6 +5,7 @@ import Link from "next/link";
 import { api, inr, locate } from "@/lib/api";
 import { useRequireAuth } from "@/components/AuthProvider";
 import { typePill, gmaps } from "@/components/Facility";
+import Select from "@/components/Select";
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
@@ -85,11 +86,11 @@ export default function Tests() {
       <div className="card">
         <b>2. Where and what kind of clinic?</b>
         <div className="grid g2 mt" style={{ gap: ".6rem" }}>
-          <div><label>Location</label><select value={f.mode} onChange={set("mode")}><option value="place">A city or area I type</option><option value="me">Near my location</option></select>
+          <div><label>Location</label><Select value={f.mode} onChange={set("mode")}><option value="place">A city or area I type</option><option value="me">Near my location</option></Select>
             {f.mode === "place" && <input style={{ marginTop: ".3rem" }} value={f.place} onChange={set("place")} placeholder="e.g. Bhopal, Indore, Arera Colony" />}</div>
-          <div><label>Clinic type</label><select value={f.type} onChange={set("type")}><option value="any">Government and private</option><option value="government">Government only</option><option value="private">Private only</option></select></div>
-          <div><label>Within</label><select value={f.maxKm} onChange={set("maxKm")}>{[3, 5, 10, 15, 25].map((k) => <option key={k} value={k}>{k} km</option>)}</select></div>
-          <div><label>Sort by</label><select value={f.sort} onChange={set("sort")}><option value="price">Lowest price</option><option value="nearest">Nearest</option><option value="rating">Top rated</option></select></div>
+          <div><label>Clinic type</label><Select value={f.type} onChange={set("type")}><option value="any">Government and private</option><option value="government">Government only</option><option value="private">Private only</option></Select></div>
+          <div><label>Within</label><Select value={f.maxKm} onChange={set("maxKm")}>{[3, 5, 10, 15, 25].map((k) => <option key={k} value={k}>{k} km</option>)}</Select></div>
+          <div><label>Sort by</label><Select value={f.sort} onChange={set("sort")}><option value="price">Lowest price</option><option value="nearest">Nearest</option><option value="rating">Top rated</option></Select></div>
         </div>
         <div className="row mt"><button className="btn" onClick={find} disabled={busy || !chosen.length}>{busy ? "Searching…" : "Find clinics and compare prices"}</button></div>
         {err && <p className="err">{err}</p>}{msg && <p className="small" style={{ color: "var(--ok)" }}>{msg} <Link href="/expenses">Open expenses</Link></p>}

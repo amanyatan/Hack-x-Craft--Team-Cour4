@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { useRequireAuth } from "@/components/AuthProvider";
 import RangeGauge from "@/components/RangeGauge";
 import VoiceCall from "@/components/VoiceCall";
+import Select from "@/components/Select";
 
 const LANGS = [["en", "English"], ["hi", "हिन्दी (Hindi)"], ["gu", "ગુજરાતી (Gujarati)"], ["pa", "ਪੰਜਾਬੀ (Punjabi)"], ["ml", "മലയാളം (Malayalam)"], ["mr", "मराठी (Marathi)"], ["bn", "বাংলা (Bengali)"], ["ta", "தமிழ் (Tamil)"], ["te", "తెలుగు (Telugu)"], ["kn", "ಕನ್ನಡ (Kannada)"]];
 const SEV = { mild: ["ok", "var(--ok)"], moderate: ["medium", "var(--warn)"], important: ["high", "var(--bad)"] };
@@ -139,9 +140,9 @@ export default function Reports() {
     <div className="row" style={{ alignItems: "center" }}>
       <div style={{ flex: "1 1 280px" }}><h1 style={{ margin: 0 }}><FileText size={26} style={{ verticalAlign: "-4px" }} /> Report summary</h1>
         <p className="muted" style={{ margin: ".2rem 0 0" }}>Upload a lab report photo or PDF. Get a simple explanation in your language, compare with an older report, or listen to it explained.</p></div>
-      <div style={{ flex: "0 0 220px" }}><label>Explain in</label><select value={lang} onChange={(e) => changeLang(e.target.value)}>{LANGS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+      <div style={{ flex: "0 0 220px" }}><label>Explain in</label><Select value={lang} onChange={(e) => changeLang(e.target.value)}>{LANGS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></div>
     </div>
-    <div className="row mt" style={{ gap: ".3rem", borderBottom: "1px solid var(--line)", paddingBottom: ".5rem" }}>
+    <div className="row seg mt">
       <Tab k="upload" icon={Upload}>Upload and summary</Tab><Tab k="compare" icon={GitCompare}>Compare with older report</Tab><Tab k="voice" icon={Volume2}>Understand with voice agent</Tab>
     </div>
     {busy && <p className="mt" style={{ color: "var(--pri)", fontWeight: 600 }}>⏳ {busy}</p>}
@@ -185,8 +186,8 @@ export default function Reports() {
       {list.length < 2 ? <div className="card"><b>You need two saved reports to compare.</b><p className="muted">Upload your newer report and an older one (set its real date). Then come back here.</p><button className="btn" onClick={() => setTab("upload")}><Upload size={14} style={{ verticalAlign: "-2px" }} /> Upload a report</button></div> : <>
         <div className="card">
           <div className="grid g2" style={{ gap: ".8rem" }}>
-            <div><label>Newer report</label><select value={cmp.newer} onChange={(e) => setCmp({ ...cmp, newer: e.target.value })}>{list.map((r) => <option key={r.id} value={r.id}>{fmtDate(r.report_date)} · {r.report_type || r.filename || "Report"}</option>)}</select></div>
-            <div><label>Compare with (older)</label><select value={cmp.older} onChange={(e) => setCmp({ ...cmp, older: e.target.value })}><option value="">Choose…</option>{list.filter((r) => String(r.id) !== cmp.newer).map((r) => <option key={r.id} value={r.id}>{fmtDate(r.report_date)} · {r.report_type || r.filename || "Report"}</option>)}</select></div>
+            <div><label>Newer report</label><Select value={cmp.newer} onChange={(e) => setCmp({ ...cmp, newer: e.target.value })}>{list.map((r) => <option key={r.id} value={r.id}>{fmtDate(r.report_date)} · {r.report_type || r.filename || "Report"}</option>)}</Select></div>
+            <div><label>Compare with (older)</label><Select value={cmp.older} onChange={(e) => setCmp({ ...cmp, older: e.target.value })}><option value="">Choose…</option>{list.filter((r) => String(r.id) !== cmp.newer).map((r) => <option key={r.id} value={r.id}>{fmtDate(r.report_date)} · {r.report_type || r.filename || "Report"}</option>)}</Select></div>
           </div>
           <div className="row mt"><button className="btn" onClick={compare} disabled={!cmp.newer || !cmp.older || !!busy}>Compare reports</button>
             <button className="btn ghost" onClick={() => setTab("upload")}><Upload size={14} style={{ verticalAlign: "-2px" }} /> Upload another older report</button></div>
@@ -231,8 +232,8 @@ export default function Reports() {
         <b>Understand your report with the voice agent</b>
         <p className="muted small">Asha explains what is high or low, what has improved, simple food and lifestyle tips and what to ask your doctor, in the language you chose ({LANGS.find(([k]) => k === lang)[1]}). You can interrupt and ask questions. She does not diagnose and does not suggest medicines.</p>
         <div className="grid g2" style={{ gap: ".8rem" }}>
-          <div><label>Report to explain</label><select value={vo.report} onChange={(e) => setVo({ ...vo, report: e.target.value })}>{list.map((r) => <option key={r.id} value={r.id}>{fmtDate(r.report_date)} · {r.report_type || r.filename || "Report"}</option>)}</select></div>
-          <div><label>Compare with older (optional)</label><select value={vo.compare} onChange={(e) => setVo({ ...vo, compare: e.target.value })}><option value="">No comparison</option>{list.filter((r) => String(r.id) !== vo.report).map((r) => <option key={r.id} value={r.id}>{fmtDate(r.report_date)} · {r.report_type || r.filename || "Report"}</option>)}</select></div>
+          <div><label>Report to explain</label><Select value={vo.report} onChange={(e) => setVo({ ...vo, report: e.target.value })}>{list.map((r) => <option key={r.id} value={r.id}>{fmtDate(r.report_date)} · {r.report_type || r.filename || "Report"}</option>)}</Select></div>
+          <div><label>Compare with older (optional)</label><Select value={vo.compare} onChange={(e) => setVo({ ...vo, compare: e.target.value })}><option value="">No comparison</option>{list.filter((r) => String(r.id) !== vo.report).map((r) => <option key={r.id} value={r.id}>{fmtDate(r.report_date)} · {r.report_type || r.filename || "Report"}</option>)}</Select></div>
         </div>
         <VoiceCall key={`${vo.report}-${vo.compare}-${lang}`} query={`report=${vo.report}&lang=${lang}${vo.compare ? `&compare=${vo.compare}` : ""}`} disabled={!vo.report} />
         <p className="small muted" style={{ marginBottom: 0 }}>Use headphones for the best result. Change the language at the top of the page before you start.</p>

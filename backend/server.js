@@ -338,6 +338,38 @@ app.post("/api/reminders/test", auth, wrap(async (req, res) => {
   out?.ok ? res.json({ ok: true }) : bad(res, out?.error || "Could not place the call", 502);
 }));
 
+// ---------- dashboard analytics (one call for every chart on the home screen) ----------
+app.get("/api/dashboard", auth, wrap(async (req, res) => {
+  const uid = req.user.id, { date } = REM.nowIst(), month = date.slice(0, 7);
+  const [exp6, byCat, budget] = await Promise.all([
+    q("SELECT to_char(spent_on,'YYYY-MM') m, sum(amount)::int total FROM expenses WHERE user_id=$1 AND spent_on >= (date_trunc('month', $2::date) - interval '5 months') GROUP BY 1 ORDER BY 1", [uid, date]),
+    q("SELECT category, sum(amount)::int total, count(*)::int n FROM expenses WHERE user_id=$1 AND to_char(spent_on,'YYYY-MM')=$2 GROUP BY 1 ORDER BY 2 DESC", [uid, month]),
+    q("SELECT amount FROM monthly_budgets WHERE user_id=$1 AND month=$2", [uid, month]),
+  ]);
+  // six month series with zeros for empty months
+  const series = Array.from({ length: 6 }, (_, i) => { const d = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5) - 1 - (5 - i), 1)); const m = d.toISOString().slice(0, 7); return { month: m, total: exp6.find((x) => x.m === m)?.total || 0 }; });
+  const [rem] = await q("SELECT phone,language,times,enabled,to_char(updated_at AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD') AS since, (extract(hour from updated_at AT TIME ZONE 'Asia/Kolkata')*60 + extract(minute from updated_at AT TIME ZONE 'Asia/Kolkata'))::int AS since_min FROM med_reminders WHERE user_id=$1", [uid]);
+  const calls = await q("SELECT slot_date::text d, status, count(*)::int n FROM reminder_calls WHERE user_id=$1 AND slot_date >= $2::date - 13 AND slot_time NOT LIKE 'test-%' GROUP BY 1,2", [uid, date]);
+  const nowMin = REM.nowIst().minutes;
+  const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8) - (13 - i))).toISOString().slice(0, 10); return { date: d, placed: calls.find((c) => c.d === d && c.status === "placed")?.n || 0, failed: calls.find((c) => c.d === d && c.status === "failed")?.n || 0,
+    // planned = slots that should have fired: only from the day the schedule was saved, and today only those already past
+    planned: rem?.enabled && d >= rem.since ? rem.times.filter((t) => { const m = +t.slice(0, 2) * 60 + +t.slice(3); return (d !== date || m <= nowMin) && (d !== rem.since || m >= rem.since_min); }).length : 0 };
+  });
+  const { minutes } = REM.nowIst(); let next = null;
+  if (rem?.enabled && rem.times.length) { const sorted = [...rem.times].sort(), t = sorted.find((x) => +x.slice(0, 2) * 60 + +x.slice(3) > minutes); next = t ? { when: "today", time: t } : { when: "tomorrow", time: sorted[0] }; }
+  const appts = await q("SELECT id,clinic_name,specialty,scheduled_at,status FROM appointments WHERE user_id=$1 ORDER BY scheduled_at", [uid]);
+  const nowD = new Date(), upcoming = appts.filter((a) => new Date(a.scheduled_at) >= nowD && a.status !== "cancelled").slice(0, 5);
+  const repRows = await q("SELECT id FROM reports WHERE user_id=$1 ORDER BY report_date DESC NULLS LAST, id DESC LIMIT 6", [uid]);
+  const reports = []; for (const { id } of repRows) { const r = await loadReport(uid, id); reports.push({ id, date: r.report_date, title: r.meta.report_type || r.filename || "Report", total: r.tests.length, abnormal: r.tests.filter((t) => t.status !== "normal").length }); }
+  const plan = await q("SELECT p.times_per_month n, t.base_cost FROM test_plans p JOIN treatments t ON t.id=p.treatment_id WHERE p.user_id=$1", [uid]);
+  res.json({
+    month, expenses: { total: byCat.reduce((s, x) => s + x.total, 0), budget: budget[0]?.amount ?? null, by_category: byCat, series, previous: series[4].total },
+    reminders: rem ? { enabled: rem.enabled, language: rem.language, times: rem.times, next, days, placed_14d: days.reduce((s, d) => s + d.placed, 0), planned_14d: days.reduce((s, d) => s + d.planned, 0), failed_14d: days.reduce((s, d) => s + d.failed, 0) } : null,
+    appointments: { upcoming, total: appts.length, by_status: Object.entries(appts.reduce((o, a) => ((o[a.status] = (o[a.status] || 0) + 1), o), {})).map(([status, n]) => ({ status, n })) },
+    reports: reports.reverse(), tests: { count: plan.length, est_monthly: plan.reduce((s, x) => s + x.n * x.base_cost, 0) },
+  });
+}));
+
 // ---------- assistant ----------
 app.post("/api/assistant", wrap(async (req, res) => {
   const message = (req.body?.message || "").toString().trim().slice(0, 1000);
@@ -533,7 +565,7 @@ app.delete("/api/plan-items/:id", auth, wrap(async (req, res) => {
   await q("DELETE FROM plan_items USING plans WHERE plan_items.id=$1 AND plans.id=plan_items.plan_id AND plans.user_id=$2", [req.params.id, req.user.id]);
   res.json({ ok: true });
 }));
-app.get("/api/reminders", auth, wrap(async (req, res) => res.json(await q(
+app.get("/api/plan-reminders", auth, wrap(async (req, res) => res.json(await q(
   `SELECT i.id,i.title,i.kind,i.due_at,p.title AS plan FROM plan_items i JOIN plans p ON p.id=i.plan_id
    WHERE p.user_id=$1 AND NOT i.done AND i.due_at IS NOT NULL AND i.due_at < now() + interval '7 days' ORDER BY i.due_at`, [req.user.id]))));
 

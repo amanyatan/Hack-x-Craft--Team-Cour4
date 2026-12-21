@@ -4,6 +4,7 @@ import { Mic, MicOff, PhoneOff, Phone, Navigation, CalendarPlus, Star, Clock, St
 import { getToken } from "@/lib/api";
 import { useRequireAuth } from "@/components/AuthProvider";
 import BookingModal from "@/components/BookingModal";
+import Select from "@/components/Select";
 
 const WS = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000").replace(/^http/, "ws") + "/ws/voice";
 // Mic worklet: 20 ms PCM16 frames (320 samples @ 16 kHz) go straight to the server as binary.
@@ -132,7 +133,7 @@ export default function AskAI() {
         <div className={`orb ${live ? "" : "idle"}`} style={{ transform: `scale(${1 + level * 0.25})` }}>{live && muted ? <MicOff size={48} /> : <Mic size={48} />}</div>
         <p className="muted">{state === "idle" ? "Tap start and allow the microphone" : state === "connecting" ? "Connecting…" : muted ? "Muted" : "Listening — just speak"}</p>
         {state === "idle" && <div className="row" style={{ justifyContent: "center" }}>
-          <div style={{ flex: "0 0 180px" }}><label>Voice</label><select value={voice} onChange={(e) => setVoice(e.target.value)}><option value="female">Female</option><option value="male">Male</option></select></div>
+          <div style={{ flex: "0 0 180px" }}><label>Voice</label><Select value={voice} onChange={(e) => setVoice(e.target.value)}><option value="female">Female</option><option value="male">Male</option></Select></div>
           <button className="btn" onClick={start}>Start talking</button></div>}
         {state !== "idle" && controls}
         {err && <p className="err mt">{err}</p>}

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { useAuth, useRequireAuth } from "@/components/AuthProvider";
+import Select from "@/components/Select";
 
 export default function Profile() {
   const user = useRequireAuth();
@@ -34,7 +35,7 @@ export default function Profile() {
         <span>I consent to storing the optional health details below to personalise my experience. I can withdraw consent (untick and save) to erase them.</span></label>
       <fieldset disabled={!p.consent} style={{ border: 0, padding: 0 }} className="grid">
         <div className="row"><div><label>Age</label><input type="number" min="0" max="120" value={p.age} onChange={set("age")} /></div>
-          <div><label>Gender</label><select value={p.gender} onChange={set("gender")}><option value="">—</option><option>Female</option><option>Male</option><option>Other</option></select></div>
+          <div><label>Gender</label><Select value={p.gender} onChange={set("gender")}><option value="">—</option><option>Female</option><option>Male</option><option>Other</option></Select></div>
           <div><label>City</label><input value={p.city} onChange={set("city")} /></div></div>
         <div><label>Existing conditions</label><textarea value={p.conditions} onChange={set("conditions")} /></div>
         <div><label>Allergies</label><textarea value={p.allergies} onChange={set("allergies")} /></div>

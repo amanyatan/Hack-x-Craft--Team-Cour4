@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { MapPin, Phone, Navigation, Trophy, TrendingUp, Newspaper, AlertTriangle, BedDouble, SlidersHorizontal, Crosshair } from "lucide-react";
 import { api, inr, locate } from "@/lib/api";
 import { typePill, gmaps } from "@/components/Facility";
+import Select from "@/components/Select";
+import Range from "@/components/Range";
 
 const PRESETS = {
   balanced: ["Balanced", { cost: 22, distance: 13, rating: 13, access: 10, outcomes: 25, experience: 10, reputation: 7 }],
@@ -175,21 +177,21 @@ export default function Compare() {
     <div className="card">
       <label>What treatment do you need?</label>
       <div className="row" style={{ alignItems: "center" }}>
-        <select style={{ flex: 3 }} value={tid || ""} onChange={(e) => setTid(+e.target.value || null)}>
+        <Select style={{ flex: 3 }} value={tid || ""} onChange={(e) => setTid(+e.target.value || null)}>
           <option value="">Choose a treatment, surgery or test…</option>
           {Object.entries(list.reduce((a, t) => ((a[t.specialty] ||= []).push(t), a), {})).map(([sp, ts]) => <optgroup key={sp} label={sp}>{ts.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>)}
-        </select>
+        </Select>
       </div>
       <div style={{ marginTop: ".4rem" }}>{QUICK.map(([l, re]) => <button key={l} className="btn sm ghost" style={{ margin: ".15rem .25rem .15rem 0" }} onClick={() => setTid(list.find((t) => re.test(t.name))?.id || null)}>{l}</button>)}</div>
 
       <div className="grid g3 mt">
         <div>
           <label>Location</label>
-          <select value={where} onChange={(e) => setWhere(e.target.value)}>
+          <Select value={where} onChange={(e) => setWhere(e.target.value)}>
             <option value="me">Near my location</option><option value="city">A city I choose</option><option value="all">Anywhere in India</option>
-          </select>
-          {where === "me" && <div className="small" style={{ marginTop: ".3rem" }}><Crosshair size={12} style={{ verticalAlign: "-1px" }} /> Within <select style={{ width: "auto", display: "inline" }} value={radius} onChange={(e) => setRadius(+e.target.value)}>{[5, 10, 25, 50, 100, 300].map((r) => <option key={r} value={r}>{r} km</option>)}</select> {pos && <span className="pill ok">located</span>}</div>}
-          {where === "city" && <select style={{ marginTop: ".3rem" }} value={city} onChange={(e) => setCity(e.target.value)}><option value="">Select city…</option>{cities.map((c) => <option key={c.city}>{c.city}</option>)}</select>}
+          </Select>
+          {where === "me" && <div className="small" style={{ marginTop: ".3rem" }}><Crosshair size={12} style={{ verticalAlign: "-1px" }} /> Within <Select style={{ width: "auto", display: "inline" }} value={radius} onChange={(e) => setRadius(+e.target.value)}>{[5, 10, 25, 50, 100, 300].map((r) => <option key={r} value={r}>{r} km</option>)}</Select> {pos && <span className="pill ok">located</span>}</div>}
+          {where === "city" && <Select style={{ marginTop: ".3rem" }} value={city} onChange={(e) => setCity(e.target.value)}><option value="">Select city…</option>{cities.map((c) => <option key={c.city}>{c.city}</option>)}</Select>}
         </div>
         <div>
           <label>Hospital type</label>
@@ -198,7 +200,7 @@ export default function Compare() {
         </div>
         <div>
           <label>Bed type</label>
-          <select value={room} onChange={(e) => setRoom(e.target.value)}>{ROOMS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          <Select value={room} onChange={(e) => setRoom(e.target.value)}>{ROOMS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
           <label style={{ display: "flex", gap: ".4rem", alignItems: "center", fontWeight: 400, marginTop: ".4rem" }}><input type="checkbox" style={{ width: "auto" }} checked={onlyBeds} onChange={(e) => setOnlyBeds(e.target.checked)} /> Only hospitals with free beds</label>
         </div>
       </div>
@@ -206,7 +208,7 @@ export default function Compare() {
       <label className="mt" style={{ display: "block" }}>What matters most to you?</label>
       <div>{Object.entries(PRESETS).map(([k, [l]]) => <button key={k} className={`btn sm ${preset === k ? "" : "ghost"}`} style={{ margin: ".15rem .3rem .15rem 0" }} onClick={() => choose(k)}>{l}</button>)}
         <button className="btn sm ghost" onClick={() => setAdv(!adv)}><SlidersHorizontal size={13} style={{ verticalAlign: "-2px" }} /> Fine-tune</button></div>
-      {adv && <div className="grid g3 mt">{Object.keys(WLABEL).map((k) => <div key={k}><label>{WLABEL[k]}: {w[k]}</label><input type="range" min="0" max="100" value={w[k]} onChange={(e) => { setPreset(""); setW({ ...w, [k]: +e.target.value }); }} /></div>)}</div>}
+      {adv && <div className="grid g3 mt">{Object.keys(WLABEL).map((k) => <div key={k}><label>{WLABEL[k]}: {w[k]}</label><Range value={w[k]} onChange={(e) => { setPreset(""); setW({ ...w, [k]: +e.target.value }); }} /></div>)}</div>}
 
       <div className="row mt"><button className="btn" onClick={go} disabled={!ready || busy}>{busy ? "Comparing…" : "Compare hospitals"}</button></div>
       {err && <p className="err">{err}</p>}
@@ -219,7 +221,7 @@ export default function Compare() {
 
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(290px,1fr))" }}>{top3.map((h) => <HospitalCard key={h.id} h={h} room={room} lat={pos?.lat} />)}</div>
 
-      <div className="row mt" style={{ gap: ".3rem", borderBottom: "1px solid var(--line)", paddingBottom: ".5rem" }}>
+      <div className="row seg mt">
         {[["rank", "Ranking", Trophy], ["out", "Outcomes", TrendingUp], ["cost", "Cost and beds", BedDouble], ["news", "News", Newspaper]].map(([k, l, Icon]) => (
           <button key={k} className={`btn sm ${tab === k ? "" : "ghost"}`} style={{ flex: "0 0 auto" }} onClick={() => setTab(k)}><Icon size={13} style={{ verticalAlign: "-2px" }} /> {l}</button>))}
       </div>

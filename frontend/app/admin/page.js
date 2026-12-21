@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api, inr } from "@/lib/api";
 import { useRequireAuth } from "@/components/AuthProvider";
+import Select from "@/components/Select";
 
 const blank = { name: "", kind: "hospital", city: "", state: "", tier: 2, type: "private", lat: "", lng: "", specialties: "", services: "", rating: "", accreditation: "", phone: "", address: "", emergency: false, verified: true };
 
@@ -42,9 +43,9 @@ export default function Admin() {
     {stats && <div className="grid g3">{Object.entries(stats).map(([k, v]) => <div className="card" key={k}><div className="big">{v}</div><div className="muted">{k.replace("_", " ")}</div></div>)}</div>}
     <form className="card grid mt" onSubmit={save}><h3>{h.id ? `Edit: ${h.name}` : "Add facility"}</h3>
       <div className="row"><div style={{ flex: 2 }}><label>Name</label><input required value={h.name} onChange={set("name")} /></div>
-        <div><label>Kind</label><select value={h.kind} onChange={set("kind")}><option>hospital</option><option>clinic</option><option>diagnostic</option></select></div>
-        <div><label>Type</label><select value={h.type} onChange={set("type")}><option>government</option><option>private</option><option>corporate</option></select></div>
-        <div><label>Tier</label><select value={h.tier} onChange={set("tier")}><option>1</option><option>2</option><option>3</option></select></div></div>
+        <div><label>Kind</label><Select value={h.kind} onChange={set("kind")}><option>hospital</option><option>clinic</option><option>diagnostic</option></Select></div>
+        <div><label>Type</label><Select value={h.type} onChange={set("type")}><option>government</option><option>private</option><option>corporate</option></Select></div>
+        <div><label>Tier</label><Select value={h.tier} onChange={set("tier")}><option>1</option><option>2</option><option>3</option></Select></div></div>
       <div className="row"><div><label>City</label><input required value={h.city} onChange={set("city")} /></div><div><label>State</label><input value={h.state} onChange={set("state")} /></div>
         <div><label>Latitude</label><input value={h.lat} onChange={set("lat")} /></div><div><label>Longitude</label><input value={h.lng} onChange={set("lng")} /></div>
         <div><label>Rating (1-5)</label><input type="number" step="0.1" min="1" max="5" value={h.rating} onChange={set("rating")} /></div></div>

@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { api, inr } from "@/lib/api";
 import { useAuth } from "@/components/AuthProvider";
 import TreatmentSelect from "@/components/TreatmentSelect";
+import Select from "@/components/Select";
 
 function Estimator() {
   const sp = useSearchParams();
@@ -31,9 +32,9 @@ function Estimator() {
     <h1>Medical cost estimator</h1>
     <div className="card"><div className="row">
       <div style={{ flex: 2 }}><label>Treatment / test</label><TreatmentSelect value={f.treatmentId} onChange={(v) => setF({ ...f, treatmentId: v })} /></div>
-      <div><label>City tier</label><select value={f.tier} onChange={set("tier")}><option value={1}>Tier 1 (metro)</option><option value={2}>Tier 2</option><option value={3}>Tier 3</option></select></div>
-      <div><label>Hospital type</label><select value={f.type} onChange={set("type")}><option value="government">Government</option><option value="private">Private</option><option value="corporate">Corporate</option></select></div>
-      <div><label>Room</label><select value={f.room} onChange={set("room")}><option value="general">General ward</option><option value="semi">Semi-private</option><option value="private">Private</option><option value="icu">ICU</option></select></div>
+      <div><label>City tier</label><Select value={f.tier} onChange={set("tier")}><option value={1}>Tier 1 (metro)</option><option value={2}>Tier 2</option><option value={3}>Tier 3</option></Select></div>
+      <div><label>Hospital type</label><Select value={f.type} onChange={set("type")}><option value="government">Government</option><option value="private">Private</option><option value="corporate">Corporate</option></Select></div>
+      <div><label>Room</label><Select value={f.room} onChange={set("room")}><option value="general">General ward</option><option value="semi">Semi-private</option><option value="private">Private</option><option value="icu">ICU</option></Select></div>
       <button className="btn" onClick={() => run()} disabled={!f.treatmentId}>Estimate</button>
     </div>{err && <p className="err">{err}</p>}</div>
 

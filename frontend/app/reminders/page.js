@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Pill, Phone, Plus, X, PhoneCall } from "lucide-react";
 import { api } from "@/lib/api";
 import { useRequireAuth } from "@/components/AuthProvider";
+import Select from "@/components/Select";
 
 const PRESET = ["08:00", "13:00", "18:00", "21:00"];
 const label = (t) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
@@ -62,7 +63,7 @@ export default function Reminders() {
         <div><label>Number to call (required, India +91)</label>
           <div style={{ display: "flex", gap: ".3rem" }}><span style={{ padding: ".55rem .6rem", border: "1px solid var(--line)", borderRadius: 8 }}>+91</span><input inputMode="numeric" maxLength={10} placeholder="10 digit number" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value.replace(/\D/g, "") })} /></div></div>
         <div><label>Language of the call</label>
-          <select value={f.language} onChange={(e) => setF({ ...f, language: e.target.value })}>{L && Object.entries(L).map(([k, v]) => <option key={k} value={k}>{v.native} ({v.name})</option>)}</select></div>
+          <Select value={f.language} onChange={(e) => setF({ ...f, language: e.target.value })}>{L && Object.entries(L).map(([k, v]) => <option key={k} value={k}>{v.native} ({v.name})</option>)}</Select></div>
       </div>
 
       <label className="mt" style={{ display: "block" }}>Call me at (up to 4 times a day)</label>

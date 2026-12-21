@@ -5,6 +5,7 @@ import { api, inr, locate } from "@/lib/api";
 import { useRequireAuth } from "@/components/AuthProvider";
 import { typePill, gmaps } from "@/components/Facility";
 import BookingModal from "@/components/BookingModal";
+import Select from "@/components/Select";
 
 const SORTS = [["nearest", "Nearest"], ["cheapest", "Cheapest"], ["earliest", "Earliest slot"], ["rating", "Top rated"], ["popular", "Most booked"]];
 const TYPES = [["", "Any"], ["government", "Government hospital"], ["private", "Private clinic / hospital"], ["corporate", "Corporate hospital"], ["clinic", "Small clinic"]];
@@ -76,12 +77,12 @@ export default function FindDoctor() {
       <div className="grid g3">
         <div>
           <label>Where?</label>
-          <select value={f.mode} onChange={set("mode")}><option value="me">Near my location</option><option value="place">A city or area I type</option></select>
+          <Select value={f.mode} onChange={set("mode")}><option value="me">Near my location</option><option value="place">A city or area I type</option></Select>
           {f.mode === "place" && <input style={{ marginTop: ".3rem" }} placeholder="e.g. Bhopal, Arera Colony Bhopal, Nagpur" value={f.place} onChange={set("place")} />}
         </div>
-        <div><label>Doctor type</label><select value={f.specialty} onChange={set("specialty")}><option value="">Any specialty</option>{opts.specialties.map((s) => <option key={s}>{s}</option>)}</select></div>
-        <div><label>Hospital type</label><select value={f.type} onChange={set("type")}>{TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
-        <div><label>Within (km)</label><select value={f.maxKm} onChange={set("maxKm")}>{[2, 5, 10, 25, 50].map((k) => <option key={k} value={k}>{k} km</option>)}</select></div>
+        <div><label>Doctor type</label><Select value={f.specialty} onChange={set("specialty")}><option value="">Any specialty</option>{opts.specialties.map((s) => <option key={s}>{s}</option>)}</Select></div>
+        <div><label>Hospital type</label><Select value={f.type} onChange={set("type")}>{TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></div>
+        <div><label>Within (km)</label><Select value={f.maxKm} onChange={set("maxKm")}>{[2, 5, 10, 25, 50].map((k) => <option key={k} value={k}>{k} km</option>)}</Select></div>
         <div><label>Max fee (₹)</label><input type="number" min="0" placeholder="No limit" value={f.maxFee} onChange={set("maxFee")} /></div>
         <div style={{ display: "flex", alignItems: "flex-end" }}><label style={{ display: "flex", gap: ".4rem", alignItems: "center", fontWeight: 400 }}><input type="checkbox" style={{ width: "auto" }} checked={f.today} onChange={set("today")} /> Available today</label></div>
       </div>
@@ -91,10 +92,12 @@ export default function FindDoctor() {
 
     {res && <>
       <p className="small muted mt"><MapPin size={12} style={{ verticalAlign: "-1px" }} /> {res.count} doctors near <b>{res.location.label}</b>{res.location.found === false && " (place not found, showing Bhopal)"} · all data is sample data.</p>
-      <div className="row" style={{ gap: ".3rem", borderBottom: "1px solid var(--line)", paddingBottom: ".5rem" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: ".8rem", alignItems: "center", justifyContent: "space-between" }}>
+      <div className="row seg">
         {[["doctors", "Doctors", Users], ["analytics", "Booking analytics", BarChart3], ["news", "News and newsletters", Newspaper]].map(([k, l, Icon]) => (
           <button key={k} className={`btn sm ${tab === k ? "" : "ghost"}`} style={{ flex: "0 0 auto" }} onClick={() => setTab(k)}><Icon size={13} style={{ verticalAlign: "-2px" }} /> {l}</button>))}
-        {tab === "doctors" && <span style={{ marginLeft: "auto", flex: "0 0 auto" }} className="small">Sort: <select style={{ width: "auto", display: "inline" }} value={f.sort} onChange={(e) => resort(e.target.value)}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></span>}
+      </div>
+        {tab === "doctors" && <span className="small" style={{ display: "inline-flex", alignItems: "center", gap: ".5rem" }}>Sort: <Select style={{ width: 170 }} value={f.sort} onChange={(e) => resort(e.target.value)}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></span>}
       </div>
 
       {tab === "doctors" && <div className="grid mt" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(310px,1fr))" }}>{D.map((d) => (

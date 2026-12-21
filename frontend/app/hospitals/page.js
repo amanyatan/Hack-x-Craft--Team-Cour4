@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { api, locate } from "@/lib/api";
 import Facility, { mapUrl } from "@/components/Facility";
 import TreatmentSelect from "@/components/TreatmentSelect";
+import Select from "@/components/Select";
 
 const SPEC = ["General Medicine", "Pediatrics", "Gynecology", "Orthopedics", "Cardiology", "Neurology", "Pulmonology", "Urology", "General Surgery", "Ophthalmology", "ENT", "Dermatology", "Nephrology", "Endocrinology", "Pathology", "Radiology"];
 
@@ -29,10 +30,10 @@ function Discover() {
   return (<>
     <h1>Find hospitals, clinics & diagnostic centres</h1>
     <div className="card"><div className="row">
-      <div><label>City</label><select value={f.city} onChange={set("city")}><option value="">All cities</option>{cities.map((c) => <option key={c.city}>{c.city}</option>)}</select></div>
-      <div><label>Specialty</label><select value={f.specialty} onChange={set("specialty")}><option value="">Any</option>{SPEC.map((s) => <option key={s}>{s}</option>)}</select></div>
-      <div><label>Facility</label><select value={f.kind} onChange={set("kind")}><option value="">Any</option><option value="hospital">Hospital</option><option value="clinic">Clinic</option><option value="diagnostic">Diagnostic centre</option></select></div>
-      <div><label>Type</label><select value={f.type} onChange={set("type")}><option value="">Any</option><option value="government">Government</option><option value="private">Private</option><option value="corporate">Corporate</option></select></div>
+      <div><label>City</label><Select value={f.city} onChange={set("city")}><option value="">All cities</option>{cities.map((c) => <option key={c.city}>{c.city}</option>)}</Select></div>
+      <div><label>Specialty</label><Select value={f.specialty} onChange={set("specialty")}><option value="">Any</option>{SPEC.map((s) => <option key={s}>{s}</option>)}</Select></div>
+      <div><label>Facility</label><Select value={f.kind} onChange={set("kind")}><option value="">Any</option><option value="hospital">Hospital</option><option value="clinic">Clinic</option><option value="diagnostic">Diagnostic centre</option></Select></div>
+      <div><label>Type</label><Select value={f.type} onChange={set("type")}><option value="">Any</option><option value="government">Government</option><option value="private">Private</option><option value="corporate">Corporate</option></Select></div>
       <div><label>Within (km)</label><input type="number" min="1" value={f.maxKm} onChange={set("maxKm")} disabled={!pos} placeholder={pos ? "" : "use location"} /></div>
       <div style={{ flex: 2 }}><label>Show cost for</label><TreatmentSelect value={f.treatmentId} onChange={(v) => setF({ ...f, treatmentId: v })} /></div>
       <button className="btn ghost" onClick={near}>{pos ? "📍 Located" : "📍 Use my location"}</button>

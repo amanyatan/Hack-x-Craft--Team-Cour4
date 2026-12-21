@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./fernly.css";
 import AuthProvider from "@/components/AuthProvider";
 import Shell from "@/components/Shell";
 
