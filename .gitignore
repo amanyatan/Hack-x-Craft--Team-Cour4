@@ -5,3 +5,4 @@ _ref
 .env
 .env.local
 !.env.example
+_be.log*
