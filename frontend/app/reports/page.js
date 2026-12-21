@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FileText, Upload, GitCompare, Volume2, Trash2, AlertTriangle, CheckCircle2, ArrowUp, ArrowDown, Minus, Pill, Stethoscope, HelpCircle, Salad } from "lucide-react";
+import Link from "next/link";
+import { FileText, Upload, GitCompare, Volume2, Trash2, History, UploadCloud, CalendarDays, AlertTriangle, CheckCircle2, ArrowUp, ArrowDown, Minus, Pill, Stethoscope, HelpCircle, Salad } from "lucide-react";
 import { api } from "@/lib/api";
 import { useRequireAuth } from "@/components/AuthProvider";
 import RangeGauge from "@/components/RangeGauge";
@@ -24,6 +25,29 @@ async function prepare(file) {
   return new Promise((ok) => c.toBlob((b) => ok(b), "image/jpeg", 0.85));
 }
 const toDataUrl = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
+
+// the upload area: a centred drop zone, the report date (optional) and one button
+function UploadBox({ file, setFile, text, setText, date, setDate, fileRef, onGo, busy, cta }) {
+  const [drag, setDrag] = useState(false);
+  const url = file && file.type.startsWith("image/") ? URL.createObjectURL(file) : null;
+  const pick = (f) => { if (f) setFile(f); };
+  return (
+    <div className="card rp-up">
+      <label className={`rp-drop ${drag ? "drag" : ""} ${file ? "has" : ""}`} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files[0]); }}>
+        <input ref={fileRef} type="file" accept="image/*,application/pdf" onChange={(e) => pick(e.target.files[0])} />
+        {url ? <img alt="Report preview" src={url} /> : <UploadCloud size={40} />}
+        <b>{file ? file.name : "Choose a photo or PDF of your report"}</b>
+        <span className="small muted">{file ? "Tap to choose a different file" : "or drag it here · PNG, JPG, WEBP or PDF up to 6 MB"}</span>
+      </label>
+      <div className="rp-date"><CalendarDays size={18} /><div><label htmlFor="rp-date">Report date <span className="muted">(optional)</span></label>
+        <input id="rp-date" type="date" max={new Date().toISOString().slice(0, 10)} value={date} onChange={(e) => setDate(e.target.value)} /></div>
+        <span className="small muted">Leave it empty and we read the date from the report. For an older report, set its real date so comparisons come in the right order.</span></div>
+      <button className="btn rp-go" onClick={onGo} disabled={(!file && text.trim().length < 10) || !!busy}>{cta}</button>
+      <details><summary className="small" style={{ cursor: "pointer" }}>No photo? Paste the report text instead</summary>
+        <textarea style={{ minHeight: 110, marginTop: ".4rem" }} value={text} onChange={(e) => setText(e.target.value)} placeholder={"Hemoglobin 11.2 g/dL (13-17)\nFasting glucose 142 mg/dL (70-100)"} /></details>
+      <p className="small muted" style={{ margin: 0 }}>Your report is saved in your account (the file, the values and the summary) so you can see it again under Past reports. Delete it any time.</p>
+    </div>);
+}
 
 function Section({ icon: Icon, title, color, children }) {
   return <div className="card"><h3 style={{ margin: "0 0 .5rem", color }}><Icon size={17} style={{ verticalAlign: "-3px" }} /> {title}</h3>{children}</div>;
@@ -82,6 +106,7 @@ export default function Reports() {
   const [cmp, setCmp] = useState({ newer: "", older: "" });
   const [cres, setCres] = useState(null);
   const [vo, setVo] = useState({ report: "", compare: "" });
+  const [vsrc, setVsrc] = useState("past"); // voice tab: use a saved report, or upload a new one
   const fileRef = useRef(null);
 
   const load = useCallback(() => api("/reports").then(setList).catch(() => {}), []);
@@ -116,6 +141,7 @@ export default function Reports() {
       setFile(null); setText(""); setDate(""); if (fileRef.current) fileRef.current.value = "";
       await load();
       setCur({ ...r, narrative: r.narrative }); // already contains the chosen language
+      if (tab === "voice") { setVo((v) => ({ ...v, report: String(r.id) })); setVsrc("past"); }
     } catch (e) { setErr(e.message); } finally { setBusy(""); }
   };
 
@@ -126,43 +152,47 @@ export default function Reports() {
   const del = async (id) => { if (!confirm("Delete this saved report?")) return; await api(`/reports/${id}`, { method: "DELETE" }); if (cur?.id === id) setCur(null); load(); };
   const setReportDate = async (id, d) => { try { await api(`/reports/${id}`, { method: "PUT", body: { report_date: d } }); await load(); if (cur?.id === id) setCur({ ...cur, report_date: d }); } catch (e) { setErr(e.message); } };
 
+  // links from the Past reports page: ?open=ID, ?tab=compare&newer=ID, ?tab=voice&report=ID, ?compareId=ID
+  useEffect(() => {
+    if (!user) return;
+    const p = new URLSearchParams(window.location.search);
+    if (p.get("open")) open(+p.get("open"));
+    else if (p.get("tab") === "compare") { setTab("compare"); if (p.get("newer")) setCmp((c) => ({ ...c, newer: p.get("newer"), older: "" })); }
+    else if (p.get("tab") === "voice") { setTab("voice"); if (p.get("report")) setVo({ report: p.get("report"), compare: "" }); }
+    else if (p.get("compareId")) { setTab("compare"); api(`/report-comparisons/${p.get("compareId")}`).then(setCres).catch((e) => setErr(e.message)); }
+  }, [user]); // eslint-disable-line
+
   // sensible defaults for the compare and voice pickers: newest vs the one before
   useEffect(() => {
+    const p = typeof window === "undefined" ? null : new URLSearchParams(window.location.search);
     if (list.length && !cmp.newer) setCmp({ newer: String(list[0].id), older: list[1] ? String(list[1].id) : "" });
-    if (list.length && !vo.report) setVo({ report: String(list[0].id), compare: "" });
+    if (list.length && !vo.report && !p?.get("report")) setVo({ report: String(list[0].id), compare: "" });
   }, [list]); // eslint-disable-line
 
   if (!user) return null;
   const narr = cur?.narrative?.[lang]?.overview ? cur.narrative[lang] : (lang === "en" && typeof cur?.narrative?.en === "string" ? { headline: cur.narrative.en, overview: cur.narrative.en, issues: [], normal_findings: [], lifestyle: [], questions_for_doctor: [], what_it_may_suggest: "", see_doctor_soon: "", medicines_note: "" } : null);
   const Tab = ({ k, icon: Icon, children }) => <button className={`btn sm ${tab === k ? "" : "ghost"}`} style={{ flex: "0 0 auto" }} onClick={() => setTab(k)}><Icon size={14} style={{ verticalAlign: "-2px" }} /> {children}</button>;
 
+  const quick = ["en", "hi"], others = LANGS.filter(([k]) => !quick.includes(k));
+  const MODES = [["upload", Upload, "Upload and summary", "Photo or PDF in, simple explanation out"], ["compare", GitCompare, "Compare with older report", "See what improved or got worse"], ["voice", Volume2, "Answer with voice agent", "Listen and ask questions out loud"]];
   return (<>
-    <div className="row" style={{ alignItems: "center" }}>
-      <div style={{ flex: "1 1 280px" }}><h1 style={{ margin: 0 }}><FileText size={26} style={{ verticalAlign: "-4px" }} /> Report summary</h1>
-        <p className="muted" style={{ margin: ".2rem 0 0" }}>Upload a lab report photo or PDF. Get a simple explanation in your language, compare with an older report, or listen to it explained.</p></div>
-      <div style={{ flex: "0 0 220px" }}><label>Explain in</label><Select value={lang} onChange={(e) => changeLang(e.target.value)}>{LANGS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></div>
+    <div className="rp-head">
+      <div><h1 style={{ margin: 0 }}><FileText size={26} style={{ verticalAlign: "-4px" }} /> Report summary</h1>
+        <p className="muted" style={{ margin: ".3rem 0 0" }}>Upload a lab report, compare it with an older one, or have it explained to you out loud.</p></div>
+      <Link href="/reports/history" className="btn ghost sm rp-hist"><History size={15} style={{ verticalAlign: "-3px" }} /> Past reports{list.length ? ` (${list.length})` : ""}</Link>
     </div>
-    <div className="row seg mt">
-      <Tab k="upload" icon={Upload}>Upload and summary</Tab><Tab k="compare" icon={GitCompare}>Compare with older report</Tab><Tab k="voice" icon={Volume2}>Understand with voice agent</Tab>
+    <div className="rp-modes" role="tablist" aria-label="What do you want to do">
+      {MODES.map(([k, Icon, t, d]) => <button key={k} role="tab" aria-selected={tab === k} className={`rp-mode ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}><span className="ic"><Icon size={20} /></span><b>{t}</b><small>{d}</small></button>)}
+    </div>
+    <div className="rp-lang"><span>Explain in</span>
+      {quick.map((k) => <button key={k} type="button" className={`chip ${lang === k ? "on" : ""}`} onClick={() => changeLang(k)}>{k === "en" ? "English" : "हिन्दी"}</button>)}
+      <div style={{ minWidth: 190 }}><Select value={quick.includes(lang) ? "" : lang} onChange={(e) => e.target.value && changeLang(e.target.value)}><option value="">More languages…</option>{others.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></div>
     </div>
     {busy && <p className="mt" style={{ color: "var(--pri)", fontWeight: 600 }}>⏳ {busy}</p>}
     {err && <p className="err mt">{err}</p>}
 
     {tab === "upload" && <div className="mt grid" style={{ gap: "1rem" }}>
-      <div className="card">
-        <b>1. Upload your report</b>
-        <div className="grid g2 mt" style={{ gap: ".8rem" }}>
-          <div><label>Photo or PDF of the report</label><input ref={fileRef} type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files[0] || null)} />
-            {file && file.type.startsWith("image/") && <img alt="Report preview" src={URL.createObjectURL(file)} style={{ maxHeight: 160, marginTop: ".5rem", borderRadius: 8, border: "1px solid var(--line)" }} />}
-          </div>
-          <div><label>Report date (optional)</label><input type="date" max={new Date().toISOString().slice(0, 10)} value={date} onChange={(e) => setDate(e.target.value)} />
-            <div className="small muted" style={{ marginTop: ".3rem" }}>If empty, we read the date from the report. For an older report, set its real date so the comparison is in the right order.</div></div>
-        </div>
-        <details style={{ marginTop: ".6rem" }}><summary className="small" style={{ cursor: "pointer" }}>No photo? Paste the report text instead</summary>
-          <textarea style={{ minHeight: 120, marginTop: ".4rem" }} value={text} onChange={(e) => setText(e.target.value)} placeholder={"Hemoglobin 11.2 g/dL (13-17)\nFasting glucose 142 mg/dL (70-100)"} /></details>
-        <div className="row mt"><button className="btn" onClick={analyze} disabled={(!file && text.trim().length < 10) || !!busy}>Read and explain my report</button></div>
-        <p className="small muted" style={{ marginBottom: 0 }}>Your photo is sent to Google Gemini only to read it, and it is not stored. We save the extracted values and the summary in your account; you can delete them any time.</p>
-      </div>
+      <UploadBox file={file} setFile={setFile} text={text} setText={setText} date={date} setDate={setDate} fileRef={fileRef} onGo={analyze} busy={busy} cta="Read and explain my report" />
 
       {cur && <>
         <div className="row" style={{ alignItems: "center" }}><h2 style={{ margin: 0, flex: "1 1 auto" }}>Your summary</h2>
@@ -187,7 +217,7 @@ export default function Reports() {
         <div className="card">
           <div className="grid g2" style={{ gap: ".8rem" }}>
             <div><label>Newer report</label><Select value={cmp.newer} onChange={(e) => setCmp({ ...cmp, newer: e.target.value })}>{list.map((r) => <option key={r.id} value={r.id}>{fmtDate(r.report_date)} · {r.report_type || r.filename || "Report"}</option>)}</Select></div>
-            <div><label>Compare with (older)</label><Select value={cmp.older} onChange={(e) => setCmp({ ...cmp, older: e.target.value })}><option value="">Choose…</option>{list.filter((r) => String(r.id) !== cmp.newer).map((r) => <option key={r.id} value={r.id}>{fmtDate(r.report_date)} · {r.report_type || r.filename || "Report"}</option>)}</Select></div>
+            <div><label>Compare with (pick by date)</label><Select value={cmp.older} onChange={(e) => setCmp({ ...cmp, older: e.target.value })}><option value="">Choose…</option>{list.filter((r) => String(r.id) !== cmp.newer).map((r) => <option key={r.id} value={r.id}>{fmtDate(r.report_date)} · {r.report_type || r.filename || "Report"}</option>)}</Select></div>
           </div>
           <div className="row mt"><button className="btn" onClick={compare} disabled={!cmp.newer || !cmp.older || !!busy}>Compare reports</button>
             <button className="btn ghost" onClick={() => setTab("upload")}><Upload size={14} style={{ verticalAlign: "-2px" }} /> Upload another older report</button></div>
@@ -227,16 +257,24 @@ export default function Reports() {
       </>}
     </div>}
 
-    {tab === "voice" && <div className="mt grid" style={{ gap: "1rem", maxWidth: 760 }}>
-      {list.length === 0 ? <div className="card"><b>Upload a report first.</b><p className="muted">Then the voice agent can explain it to you.</p><button className="btn" onClick={() => setTab("upload")}>Upload a report</button></div> : <div className="card">
-        <b>Understand your report with the voice agent</b>
-        <p className="muted small">Asha explains what is high or low, what has improved, simple food and lifestyle tips and what to ask your doctor, in the language you chose ({LANGS.find(([k]) => k === lang)[1]}). You can interrupt and ask questions. She does not diagnose and does not suggest medicines.</p>
-        <div className="grid g2" style={{ gap: ".8rem" }}>
-          <div><label>Report to explain</label><Select value={vo.report} onChange={(e) => setVo({ ...vo, report: e.target.value })}>{list.map((r) => <option key={r.id} value={r.id}>{fmtDate(r.report_date)} · {r.report_type || r.filename || "Report"}</option>)}</Select></div>
-          <div><label>Compare with older (optional)</label><Select value={vo.compare} onChange={(e) => setVo({ ...vo, compare: e.target.value })}><option value="">No comparison</option>{list.filter((r) => String(r.id) !== vo.report).map((r) => <option key={r.id} value={r.id}>{fmtDate(r.report_date)} · {r.report_type || r.filename || "Report"}</option>)}</Select></div>
+    {tab === "voice" && <div className="mt grid" style={{ gap: "1rem", maxWidth: 760, marginInline: "auto" }}>
+      <div className="card">
+        <b>Answer with the voice agent</b>
+        <p className="muted small">Asha explains what is high or low, what has improved, simple food and lifestyle tips and what to ask your doctor, in the language you chose ({LANGS.find(([k]) => k === lang)[1]}). You can interrupt and ask questions. She does not diagnose and does not suggest medicines. The conversation is saved to Past reports.</p>
+        <div className="rp-seg" role="radiogroup" aria-label="Which report">
+          <button type="button" role="radio" aria-checked={vsrc === "past"} className={vsrc === "past" ? "on" : ""} onClick={() => setVsrc("past")} disabled={list.length === 0}><History size={15} /> Pick a past report</button>
+          <button type="button" role="radio" aria-checked={vsrc === "new"} className={vsrc === "new" || list.length === 0 ? "on" : ""} onClick={() => setVsrc("new")}><UploadCloud size={15} /> Upload a new report</button>
         </div>
+        {(vsrc === "new" || list.length === 0)
+          ? <UploadBox file={file} setFile={setFile} text={text} setText={setText} date={date} setDate={setDate} fileRef={fileRef} onGo={analyze} busy={busy} cta="Read the report, then talk to Asha" />
+          : <div className="grid g2" style={{ gap: ".8rem", marginTop: ".8rem" }}>
+            <div><label>Report to explain</label><Select value={vo.report} onChange={(e) => setVo({ ...vo, report: e.target.value })}>{list.map((r) => <option key={r.id} value={r.id}>{fmtDate(r.report_date)} · {r.report_type || r.filename || "Report"}</option>)}</Select></div>
+            <div><label>Compare with an older one (optional)</label><Select value={vo.compare} onChange={(e) => setVo({ ...vo, compare: e.target.value })}><option value="">No comparison</option>{list.filter((r) => String(r.id) !== vo.report).map((r) => <option key={r.id} value={r.id}>{fmtDate(r.report_date)} · {r.report_type || r.filename || "Report"}</option>)}</Select></div>
+          </div>}
+      </div>
+      {list.length > 0 && vsrc === "past" && <div className="card">
         <VoiceCall key={`${vo.report}-${vo.compare}-${lang}`} query={`report=${vo.report}&lang=${lang}${vo.compare ? `&compare=${vo.compare}` : ""}`} disabled={!vo.report} />
-        <p className="small muted" style={{ marginBottom: 0 }}>Use headphones for the best result. Change the language at the top of the page before you start.</p>
+        <p className="small muted" style={{ marginBottom: 0 }}>Use headphones for the best result. Change the language above before you start.</p>
       </div>}
     </div>}
   </>);

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Sparkles, CalendarCheck, LayoutDashboard, MessageSquare, IndianRupee, MapPin, Scale, Stethoscope, FlaskConical, Wallet, Pill, ClipboardList, FileText, ShieldCheck, Siren, Settings, Moon, Sun, Bell, Search, Flag, Ellipsis, X, UserRound } from "lucide-react";
-import { ChevronDown, LogOut, UserRound as UserIcon } from "lucide-react";
+import { ChevronDown, History, LogOut, UserRound as UserIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "./AuthProvider";
 import { DashContext } from "./dashContext";
@@ -13,7 +13,7 @@ import Nav from "./Nav";
 const GROUPS = [
   ["Menu", [["/dashboard", "Dashboard", LayoutDashboard]]],
   ["Care", [["/ask-ai", "AI Voice Assistant", Sparkles], ["/find-doctor", "Find a Doctor", Stethoscope], ["/appointments", "Appointments", CalendarCheck]]],
-  ["My health", [["/reports", "Report Explainer", FileText], ["/expenses", "Medical Expenses", Wallet], ["/tests", "Lab Tests & Budget", FlaskConical], ["/reminders", "Medicine Reminders", Pill]]],
+  ["My health", [["/reports", "Report Explainer", FileText], ["/reports/history", "Past reports", History], ["/expenses", "Medical Expenses", Wallet], ["/tests", "Lab Tests & Budget", FlaskConical], ["/reminders", "Medicine Reminders", Pill]]],
   ["Compare & plan", [["/compare", "Hospital Comparison", Scale], ["/estimate", "Cost Estimator", IndianRupee], ["/hospitals", "Hospital Directory", MapPin], ["/plans", "Care Plans", ClipboardList], ["/verify", "Verify a Quote", ShieldCheck], ["/assistant", "Text Assistant", MessageSquare]]],
   ["General", [["/emergency", "Emergency", Siren], ["/profile", "Profile & privacy", UserRound]]],
 ];
@@ -50,7 +50,7 @@ export default function Shell({ children }) {
 
   const groups = useMemo(() => (user?.role === "admin" ? [...GROUPS, ["Admin", [["/admin", "Admin panel", Settings]]]] : GROUPS), [user]);
   const flat = groups.flatMap(([, l]) => l);
-  const active = flat.find(([h]) => path.startsWith(h))?.[0];
+  const active = [...flat].sort((a, b) => b[0].length - a[0].length).find(([h]) => path.startsWith(h))?.[0]; // longest match, so /reports/history does not light up /reports
 
   // every section starts open; the user can fold any of them
   const isOpen = (g) => openG[g] ?? true;

@@ -76,6 +76,8 @@ ALTER TABLE reports ADD COLUMN IF NOT EXISTS report_date DATE;
 
 async function migrate() {
   await pool.query(SCHEMA);
+  // later schema changes live as plain SQL files in backend/sql (also runnable by hand on Neon)
+  for (const f of require("fs").readdirSync(require("path").join(__dirname, "sql")).filter((n) => n.endsWith(".sql")).sort()) await pool.query(require("fs").readFileSync(require("path").join(__dirname, "sql", f), "utf8"));
   const { rows } = await pool.query("SELECT count(*)::int AS n FROM treatments");
   if (rows[0].n === 0) await require("./seed")(pool);
   await require("./lib/insights")(pool); // idempotent: oncology data, extra cities, hospital stats and news

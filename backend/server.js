@@ -450,14 +450,14 @@ app.post("/api/reports/analyze", auth, express.json({ limit: "9mb" }), wrap(asyn
   }
   const date = /^\d{4}-\d{2}-\d{2}$/.test(report_date || "") ? report_date : /^\d{4}-\d{2}-\d{2}$/.test(d.meta?.report_date || "") ? d.meta.report_date : today10();
   const store = { meta: d.meta || {}, tests: d.tests, medicines_listed: d.medicines_listed || [], narrative: { [ai ? lang : "en"]: narrative }, ai };
-  const [row] = await q("INSERT INTO reports(user_id,filename,extracted_text,summary,report_date) VALUES($1,$2,$3,$4,$5) RETURNING id", [req.user.id, filename.toString().slice(0, 200), t || null, store, date]);
+  const [row] = await q("INSERT INTO reports(user_id,filename,extracted_text,summary,report_date,file_data,file_mime,language) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id", [req.user.id, filename.toString().slice(0, 200), t || null, store, date, img ? Buffer.from(img.data, "base64") : null, img?.mimeType || null, ai ? lang : "en"]);
   res.json({ id: row.id, filename, report_date: date, ...store, language: ai ? lang : "en", disclaimer: RAI.DISCLAIMER });
 }));
 
 app.get("/api/reports", auth, wrap(async (req, res) => {
-  const rows = await q("SELECT id FROM reports WHERE user_id=$1 ORDER BY report_date DESC NULLS LAST, id DESC", [req.user.id]);
+  const rows = await q("SELECT id, (file_data IS NOT NULL) AS has_file FROM reports WHERE user_id=$1 ORDER BY report_date DESC NULLS LAST, id DESC", [req.user.id]);
   const out = [];
-  for (const { id } of rows) { const r = await loadReport(req.user.id, id); out.push({ id: r.id, filename: r.filename, report_date: r.report_date, created_at: r.created_at, report_type: r.meta.report_type || null, lab: r.meta.lab || null, test_count: r.tests.length, abnormal_count: r.tests.filter((t) => t.status !== "normal").length }); }
+  for (const { id, has_file } of rows) { const r = await loadReport(req.user.id, id); out.push({ has_file, id: r.id, filename: r.filename, report_date: r.report_date, created_at: r.created_at, report_type: r.meta.report_type || null, lab: r.meta.lab || null, test_count: r.tests.length, abnormal_count: r.tests.filter((t) => t.status !== "normal").length }); }
   res.json(out);
 }));
 app.get("/api/reports/:id", auth, wrap(async (req, res) => { const r = await loadReport(req.user.id, req.params.id); r ? res.json({ ...r, disclaimer: RAI.DISCLAIMER }) : bad(res, "Not found", 404); }));
@@ -492,8 +492,27 @@ app.post("/api/reports/compare", auth, wrap(async (req, res) => {
   const d = RAI.diff(newer, older);
   let narrative = null;
   if (d.rows.length) try { narrative = await RAI.narrateCompare(d, lang, { before: older.report_date, now: newer.report_date }); } catch (e) { console.error("compare narrative:", e.message); }
-  res.json({ language: lang, older: { id: older.id, date: older.report_date, filename: older.filename }, newer: { id: newer.id, date: newer.report_date, filename: newer.filename }, ...d, narrative, disclaimer: RAI.DISCLAIMER });
+  const out = { language: lang, older: { id: older.id, date: older.report_date, filename: older.filename }, newer: { id: newer.id, date: newer.report_date, filename: newer.filename }, ...d, narrative, disclaimer: RAI.DISCLAIMER };
+  await q("INSERT INTO report_comparisons(user_id,newer_id,older_id,language,result) VALUES($1,$2,$3,$4,$5) ON CONFLICT (user_id,newer_id,older_id,language) DO UPDATE SET result=$5, created_at=now()", [req.user.id, newer.id, older.id, lang, out]);
+  res.json(out);
 }));
+// the original upload, kept with the report (only its owner can fetch it)
+app.get("/api/reports/:id/file", auth, wrap(async (req, res) => {
+  const [r] = await q("SELECT file_data, file_mime, filename FROM reports WHERE id=$1 AND user_id=$2", [+req.params.id, req.user.id]);
+  if (!r?.file_data) return bad(res, "No file saved for this report", 404);
+  res.set({ "Content-Type": r.file_mime || "application/octet-stream", "Cache-Control": "private, max-age=3600", "Content-Disposition": "inline" }).send(r.file_data);
+}));
+// saved comparisons and voice conversations (the "Past reports" page)
+app.get("/api/report-comparisons", auth, wrap(async (req, res) => res.json(await q(
+  `SELECT c.id, c.language, c.created_at, c.newer_id, c.older_id, c.result->>'overall' AS overall, c.result->'counts' AS counts,
+          to_char(n.report_date,'YYYY-MM-DD') AS newer_date, to_char(o.report_date,'YYYY-MM-DD') AS older_date, n.filename AS newer_name, o.filename AS older_name
+   FROM report_comparisons c JOIN reports n ON n.id=c.newer_id JOIN reports o ON o.id=c.older_id WHERE c.user_id=$1 ORDER BY c.created_at DESC`, [req.user.id]))));
+app.get("/api/report-comparisons/:id", auth, wrap(async (req, res) => { const [c] = await q("SELECT result FROM report_comparisons WHERE id=$1 AND user_id=$2", [+req.params.id, req.user.id]); c ? res.json(c.result) : bad(res, "Not found", 404); }));
+app.delete("/api/report-comparisons/:id", auth, wrap(async (req, res) => { await q("DELETE FROM report_comparisons WHERE id=$1 AND user_id=$2", [+req.params.id, req.user.id]); res.json({ ok: true }); }));
+app.get("/api/voice-sessions", auth, wrap(async (req, res) => res.json(await q(
+  `SELECT v.id, v.kind, v.language, v.guide, v.started_at, v.ended_at, v.transcript, v.report_id, to_char(r.report_date,'YYYY-MM-DD') AS report_date, r.filename AS report_name
+   FROM voice_sessions v LEFT JOIN reports r ON r.id=v.report_id WHERE v.user_id=$1 ORDER BY v.started_at DESC LIMIT 100`, [req.user.id]))));
+app.delete("/api/voice-sessions/:id", auth, wrap(async (req, res) => { await q("DELETE FROM voice_sessions WHERE id=$1 AND user_id=$2", [+req.params.id, req.user.id]); res.json({ ok: true }); }));
 app.delete("/api/reports/:id", auth, wrap(async (req, res) => { await q("DELETE FROM reports WHERE id=$1 AND user_id=$2", [req.params.id, req.user.id]); res.json({ ok: true }); }));
 app.get("/api/report-languages", (_, res) => res.json(RAI.LANGS));
 
@@ -515,7 +534,7 @@ app.get("/api/me/export", auth, wrap(async (req, res) => {
   const id = req.user.id;
   res.json({
     user: (await q("SELECT id,email,name,role,created_at FROM users WHERE id=$1", [id]))[0], profile: (await q("SELECT * FROM profiles WHERE user_id=$1", [id]))[0] || null,
-    plans: await q("SELECT * FROM plans WHERE user_id=$1", [id]), appointments: await q("SELECT * FROM appointments WHERE user_id=$1", [id]), expenses: await q("SELECT * FROM expenses WHERE user_id=$1", [id]), monthly_budgets: await q("SELECT * FROM monthly_budgets WHERE user_id=$1", [id]), test_plan: await q("SELECT * FROM test_plans WHERE user_id=$1", [id]), reminders: await q("SELECT phone,language,times,enabled,consent_at FROM med_reminders WHERE user_id=$1", [id]), reports: await q("SELECT * FROM reports WHERE user_id=$1", [id]), chats: await q("SELECT * FROM chat_messages WHERE user_id=$1", [id]),
+    plans: await q("SELECT * FROM plans WHERE user_id=$1", [id]), appointments: await q("SELECT * FROM appointments WHERE user_id=$1", [id]), expenses: await q("SELECT * FROM expenses WHERE user_id=$1", [id]), monthly_budgets: await q("SELECT * FROM monthly_budgets WHERE user_id=$1", [id]), test_plan: await q("SELECT * FROM test_plans WHERE user_id=$1", [id]), reports: await q("SELECT id,filename,report_date,summary,created_at FROM reports WHERE user_id=$1", [id]), report_comparisons: await q("SELECT id,newer_id,older_id,language,result,created_at FROM report_comparisons WHERE user_id=$1", [id]), voice_sessions: await q("SELECT id,kind,report_id,compare_id,language,guide,transcript,started_at,ended_at FROM voice_sessions WHERE user_id=$1", [id]), reminders: await q("SELECT phone,language,times,enabled,consent_at FROM med_reminders WHERE user_id=$1", [id]), reports: await q("SELECT * FROM reports WHERE user_id=$1", [id]), chats: await q("SELECT * FROM chat_messages WHERE user_id=$1", [id]),
   });
 }));
 app.delete("/api/me", auth, wrap(async (req, res) => { await q("DELETE FROM users WHERE id=$1", [req.user.id]); res.json({ ok: true }); }));

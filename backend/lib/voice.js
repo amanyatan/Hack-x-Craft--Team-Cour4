@@ -6,6 +6,7 @@ const prompt = require("./voicePrompt");
 const reportPrompt = require("./voiceReportPrompt");
 const RAI = require("./reportAI");
 const { loadReport } = require("./reportStore");
+const { q } = require("../db");
 
 const MODEL = process.env.GEMINI_LIVE_MODEL || "gemini-4-live";
 const VOICES = { female: "Kore", male: "Charon" };
@@ -41,17 +42,23 @@ module.exports = function attachVoice(server) {
     const voice = VOICES[voiceKey], persona = PERSONAS[voiceKey];
     const sysPrompt = prompt.replace(/Asha/g, persona.name) + `\n\n# Who you are\nYour name is ${persona.name} and you are ${persona.gender}. In Hindi and other gendered languages always use ${persona.gender} forms about yourself.`;
     // "explain my report" mode: ?report=<id>[&compare=<olderId>]&lang=hi  (the report must belong to the logged-in user)
-    let reportInstruction = null;
+    let reportInstruction = null; const reportIds = { report: null, compare: null };
     if (url.searchParams.get("report")) {
       try {
         const lang = RAI.LANGS[url.searchParams.get("lang")] ? url.searchParams.get("lang") : "en";
         const [cur, prev] = await Promise.all([loadReport(claims.id, url.searchParams.get("report")), url.searchParams.get("compare") ? loadReport(claims.id, url.searchParams.get("compare")) : null]);
         if (!cur) throw new Error("report not found");
+        reportIds.report = cur.id; reportIds.compare = prev && prev.id !== cur.id ? prev.id : null;
         let compare = null;
         if (prev && prev.id !== cur.id) { const [o, n] = cur.report_date >= prev.report_date ? [prev, cur] : [cur, prev]; compare = { older: { date: o.report_date }, newer: { date: n.report_date }, ...RAI.diff(n, o) }; }
         reportInstruction = reportPrompt({ lang, report: cur, compare });
       } catch (e) { send({ type: "error", message: "Could not load that report" }); return client.close(); }
     }
+    // text transcript of the call, saved to the user's account when it ends (voice_sessions)
+    const transcript = []; let newLine = false;
+    const note = (who, text) => { const last = transcript[transcript.length - 1]; if (!last || last.who !== who || newLine) transcript.push({ who, text: text.trimStart() }); else last.text += text; newLine = false; };
+    const startedAt = new Date();
+    const saveSession = async () => { if (!transcript.length) return; try { await q("INSERT INTO voice_sessions(user_id,kind,report_id,compare_id,language,guide,transcript,started_at,ended_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,now())", [claims.id, reportInstruction ? "report" : "ask", reportIds.report, reportIds.compare, url.searchParams.get("lang") || null, persona.name, JSON.stringify(transcript), startedAt]); } catch (e) { console.error("save voice session:", e.message); } };
     const loc = {}; // user's browser location, kept in memory for this call only
     let session, closed = false;
 
@@ -70,7 +77,7 @@ module.exports = function attachVoice(server) {
         else if (m.type === "text" && typeof m.text === "string" && session) session.sendClientContent({ turns: [{ role: "user", parts: [{ text: m.text.slice(0, 500) }] }], turnComplete: true });
       } catch { /* ignore malformed frames */ }
     });
-    client.on("close", () => { closed = true; try { session?.close(); } catch {} });
+    client.on("close", () => { closed = true; try { session?.close(); } catch {} saveSession(); });
 
     try {
       session = await ai.live.connect({
@@ -107,10 +114,10 @@ module.exports = function attachVoice(server) {
             // raw PCM16 24 kHz as a binary frame: no JSON/base64 on the way to the speaker
             for (const p of sc.modelTurn?.parts || []) if (p.inlineData?.data && client.readyState === 1) client.send(Buffer.from(p.inlineData.data, "base64"), { binary: true });
             if (process.env.VOICE_DEBUG && sc.outputTranscription?.text) console.log("[agent]", sc.outputTranscription.text);
-            if (sc.inputTranscription?.text) send({ type: "caption", who: "you", text: sc.inputTranscription.text });
-            if (sc.outputTranscription?.text) send({ type: "caption", who: "ai", text: sc.outputTranscription.text });
+            if (sc.inputTranscription?.text) { note("you", sc.inputTranscription.text); send({ type: "caption", who: "you", text: sc.inputTranscription.text }); }
+            if (sc.outputTranscription?.text) { note("ai", sc.outputTranscription.text); send({ type: "caption", who: "ai", text: sc.outputTranscription.text }); }
             if (sc.interrupted) send({ type: "interrupted" });
-            if (sc.turnComplete) send({ type: "turn_complete" });
+            if (sc.turnComplete) { newLine = true; send({ type: "turn_complete" }); }
           },
           onerror: (e) => { console.error("Gemini Live error:", e.message); send({ type: "error", message: /quota/i.test(e.message) ? "Voice quota exceeded. Try again in a minute." : "Voice service error" }); },
           onclose: (e) => { if (e?.reason && /quota/i.test(e.reason)) send({ type: "error", message: "Voice quota exceeded. Try again in a minute." }); client.close(); },

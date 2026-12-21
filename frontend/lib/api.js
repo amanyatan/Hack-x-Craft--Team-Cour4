@@ -19,3 +19,10 @@ export const inr = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
 export const locate = () =>
   new Promise((ok, no) =>
     navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude }), () => no(new Error("Location permission denied"))) : no(new Error("Geolocation unsupported")));
+
+// open a saved report file (photo or PDF) in a new tab: it needs the login token, so it is fetched first
+export async function openReportFile(id) {
+  const res = await fetch(`${BASE}/api/reports/${id}/file`, { headers: { Authorization: `Bearer ${getToken()}` } });
+  if (!res.ok) throw new Error("No file saved for this report");
+  window.open(URL.createObjectURL(await res.blob()), "_blank", "noopener");
+}
