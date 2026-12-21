@@ -121,3 +121,15 @@ module.exports.ONCOLOGY = [
   ["pet-ct", "PET-CT Scan", "Oncology", "diagnostic", 25000, 0, "diag", ["cancer staging", "tumour", "कैंसर जांच"]],
 ];
 module.exports.COMP = COMP;
+module.exports.EXTRA_TESTS = [
+  ["thyroid", "Thyroid Profile (T3, T4, TSH)", "Pathology", "diagnostic", 700, 0, "diag", ["thyroid", "weight gain", "थायराइड"]],
+  ["lft", "Liver Function Test (LFT)", "Pathology", "diagnostic", 800, 0, "diag", ["jaundice", "liver"]],
+  ["kft", "Kidney Function Test (KFT)", "Pathology", "diagnostic", 800, 0, "diag", ["kidney", "swelling"]],
+  ["vitd", "Vitamin D (25-OH)", "Pathology", "diagnostic", 1200, 0, "diag", ["fatigue", "bone pain", "विटामिन डी"]],
+  ["urine", "Urine Routine & Microscopy", "Pathology", "diagnostic", 250, 0, "diag", ["burning urination", "uti"]],
+  ["dengue-ns1", "Dengue NS1 Antigen", "Pathology", "diagnostic", 900, 0, "diag", ["fever", "dengue", "डेंगू"]],
+  ["widal", "Widal / Typhoid Test", "Pathology", "diagnostic", 400, 0, "diag", ["fever", "typhoid", "टाइफाइड"]],
+  ["echo", "2D Echo (Heart Ultrasound)", "Cardiology", "diagnostic", 2500, 0, "diag", ["chest pain", "heart"]],
+  ["tmt", "TMT (Stress Test)", "Cardiology", "diagnostic", 2200, 0, "diag", ["chest pain", "heart"]],
+  ["hb", "Hemoglobin (Hb)", "Pathology", "diagnostic", 150, 0, "diag", ["anemia", "weakness"]],
+];

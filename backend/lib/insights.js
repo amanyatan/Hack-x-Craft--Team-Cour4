@@ -86,6 +86,9 @@ module.exports = async function ensureInsights(pool) {
   for (const [slug, name, specialty, category, base, stay, comp, symptoms] of seed.ONCOLOGY)
     await pool.query("INSERT INTO treatments(slug,name,specialty,category,base_cost,stay_days,components,symptoms) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING",
       [slug, name, specialty, category, base, stay, JSON.stringify(seed.COMP[comp]), symptoms]);
+  for (const [slug, name, specialty, category, base, stay, comp, symptoms] of seed.EXTRA_TESTS)
+    await pool.query("INSERT INTO treatments(slug,name,specialty,category,base_cost,stay_days,components,symptoms) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING",
+      [slug, name, specialty, category, base, stay, JSON.stringify(seed.COMP[comp]), symptoms]);
   await pool.query(`UPDATE hospitals SET specialties = array_append(specialties,'Oncology'), services = array_append(services,'Cancer care')
     WHERE kind='hospital' AND name NOT LIKE '%District Government%' AND NOT ('Oncology' = ANY(specialties))`);
   await pool.query(`INSERT INTO doctors(hospital_id,name,specialty,experience_years,fee,languages)

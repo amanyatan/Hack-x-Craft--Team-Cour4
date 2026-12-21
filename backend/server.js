@@ -19,7 +19,8 @@ const ADMINS = (process.env.ADMIN_EMAILS || "").toLowerCase().split(",").map((s)
 const app = express();
 app.use(helmet());
 app.use(cors({ origin: (process.env.FRONTEND_URL || "http://localhost:3000").split(",") }));
-app.use(express.json({ limit: "1mb" }));
+// the report upload route takes a photo/PDF as base64, so it gets its own larger body limit
+app.use((req, res, next) => (req.path === "/api/reports/analyze" ? next() : express.json({ limit: "1mb" })(req, res, next)));
 app.use("/api", rateLimit({ windowMs: 60_000, limit: 120 }));
 const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
@@ -216,18 +217,18 @@ app.post("/api/compare", wrap(async (req, res) => {
 // ---------- find my doctor (MOCK data for any location) ----------
 const mock = require("./lib/mockDoctors");
 const DEFAULT_LOC = { lat: 23.2599, lng: 77.4126, label: "Bhopal" };
+// lat/lng from the query, else a city we know, else a geocoded place name; null if nothing resolves
+async function resolveLoc(p) {
+  if (p.lat != null && p.lng != null && Number.isFinite(+p.lat) && Number.isFinite(+p.lng)) return { lat: +p.lat, lng: +p.lng, label: p.place || "your location" };
+  if (!p.place) return null;
+  const [c] = await q("SELECT city,avg(lat) lat,avg(lng) lng FROM hospitals WHERE lower(city)=lower($1) GROUP BY city", [p.place.toString().trim()]);
+  if (c) return { lat: +c.lat, lng: +c.lng, label: c.city };
+  const g = await Promise.race([require("./lib/places").geocode(p.place.toString()).catch(() => null), new Promise((r) => setTimeout(() => r(null), 4000))]);
+  return g ? { lat: g.lat, lng: g.lng, label: g.label } : null;
+}
 app.get("/api/find-doctors", wrap(async (req, res) => {
   const p = req.query;
-  let loc;
-  if (p.lat != null && p.lng != null && Number.isFinite(+p.lat) && Number.isFinite(+p.lng)) loc = { lat: +p.lat, lng: +p.lng, label: p.place || "your location" };
-  else if (p.place) {
-    const [c] = await q("SELECT city,avg(lat) lat,avg(lng) lng FROM hospitals WHERE lower(city)=lower($1) GROUP BY city", [p.place.toString().trim()]);
-    if (c) loc = { lat: +c.lat, lng: +c.lng, label: c.city };
-    else {
-      const g = await Promise.race([require("./lib/places").geocode(p.place.toString()).catch(() => null), new Promise((r) => setTimeout(() => r(null), 4000))]);
-      loc = g ? { lat: g.lat, lng: g.lng, label: g.label } : null;
-    }
-  }
+  let loc = await resolveLoc(p);
   const located = !!loc;
   loc ||= DEFAULT_LOC; // mock data works anywhere: fall back to Bhopal when the place cannot be found
   const specialty = mock.SPECIALTIES.includes(p.specialty) ? p.specialty : null;
@@ -236,6 +237,71 @@ app.get("/api/find-doctors", wrap(async (req, res) => {
   res.json({ mock: true, location: { ...loc, found: located || !p.place }, count: doctors.length, doctors, analytics: mock.analytics(doctors, loc.lat, loc.lng) });
 }));
 app.get("/api/find-doctors/options", (_, res) => res.json({ specialties: mock.SPECIALTIES, types: mock.FAC_TYPES }));
+
+
+// ---------- tests + local clinics (MOCK clinics for any location) ----------
+app.get("/api/tests", wrap(async (_, res) => res.json(await q("SELECT id,slug,name,specialty,base_cost FROM treatments WHERE category='diagnostic' ORDER BY name"))));
+app.get("/api/test-clinics", wrap(async (req, res) => {
+  const p = req.query;
+  const ids = (p.tests || "").toString().split(",").map(Number).filter(Number.isInteger).slice(0, 30);
+  const all = await q("SELECT id,slug,name,base_cost FROM treatments WHERE category='diagnostic'");
+  const tests = ids.length ? all.filter((t) => ids.includes(t.id)) : all;
+  const loc0 = await resolveLoc(p), loc = loc0 || DEFAULT_LOC;
+  const clinics = require("./lib/labs").generate({ ...loc, tests, type: p.type, maxKm: p.maxKm, sort: p.sort });
+  res.json({ mock: true, location: { ...loc, found: !!loc0 || !p.place }, tests: tests.map((t) => ({ id: t.id, name: t.name })), count: clinics.length, clinics });
+}));
+
+// ---------- my test plan (monthly test budget) ----------
+app.get("/api/test-plan", auth, wrap(async (req, res) => res.json(await q("SELECT p.treatment_id,p.times_per_month,t.name,t.base_cost FROM test_plans p JOIN treatments t ON t.id=p.treatment_id WHERE p.user_id=$1 ORDER BY t.name", [req.user.id]))));
+app.put("/api/test-plan", auth, wrap(async (req, res) => {
+  const items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 40) : null;
+  if (!items || items.some((i) => !Number.isInteger(+i.treatment_id) || !(+i.times_per_month >= 1 && +i.times_per_month <= 31))) return bad(res, "Invalid test plan");
+  await q("DELETE FROM test_plans WHERE user_id=$1", [req.user.id]);
+  for (const i of items) await q("INSERT INTO test_plans(user_id,treatment_id,times_per_month) VALUES($1,$2,$3) ON CONFLICT DO NOTHING", [req.user.id, +i.treatment_id, Math.round(+i.times_per_month)]);
+  res.json({ ok: true });
+}));
+
+// ---------- medical expenses (per user) ----------
+const EXP_CATS = ["test", "consultation", "treatment", "operation", "room", "medicine", "other"];
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/, DAY = /^\d{4}-\d{2}-\d{2}$/;
+const expBody = (b = {}) => {
+  const amount = Math.round(+b.amount), title = (b.title || "").toString().trim().slice(0, 120);
+  if (!DAY.test(b.spent_on || "") || isNaN(new Date(b.spent_on))) return { error: "Valid date required" };
+  if (!EXP_CATS.includes(b.category)) return { error: "Invalid category" };
+  if (!title) return { error: "Title required" };
+  if (!(amount >= 0 && amount <= 1e8)) return { error: "Amount must be between 0 and 10 crore" };
+  return { v: [b.spent_on, b.category, title, (b.hospital || "").toString().slice(0, 120) || null, amount, (b.note || "").toString().slice(0, 500) || null] };
+};
+app.get("/api/expenses", auth, wrap(async (req, res) => {
+  const month = (req.query.month || "").toString();
+  if (!MONTH.test(month)) return bad(res, "month=YYYY-MM required");
+  const from = `${month}-01`;
+  const items = await q("SELECT id,to_char(spent_on,'YYYY-MM-DD') spent_on,category,title,hospital,amount,note FROM expenses WHERE user_id=$1 AND spent_on >= $2::date AND spent_on < ($2::date + interval '1 month') ORDER BY spent_on,id", [req.user.id, from]);
+  const [b] = await q("SELECT amount FROM monthly_budgets WHERE user_id=$1 AND month=$2", [req.user.id, month]);
+  const by_category = Object.fromEntries(EXP_CATS.map((c) => [c, 0])); let total = 0;
+  for (const i of items) { by_category[i.category] += i.amount; total += i.amount; }
+  res.json({ month, items, budget: b?.amount ?? null, total, by_category, categories: EXP_CATS });
+}));
+app.post("/api/expenses", auth, wrap(async (req, res) => {
+  const { v, error } = expBody(req.body); if (error) return bad(res, error);
+  const [row] = await q("INSERT INTO expenses(user_id,spent_on,category,title,hospital,amount,note) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id", [req.user.id, ...v]);
+  res.json({ ok: true, id: row.id });
+}));
+app.put("/api/expenses/:id", auth, wrap(async (req, res) => {
+  const { v, error } = expBody(req.body); if (error) return bad(res, error);
+  const r = await q("UPDATE expenses SET spent_on=$3,category=$4,title=$5,hospital=$6,amount=$7,note=$8 WHERE id=$1 AND user_id=$2 RETURNING id", [+req.params.id, req.user.id, ...v]);
+  r.length ? res.json({ ok: true }) : bad(res, "Not found", 404);
+}));
+app.delete("/api/expenses/:id", auth, wrap(async (req, res) => {
+  const r = await q("DELETE FROM expenses WHERE id=$1 AND user_id=$2 RETURNING id", [+req.params.id, req.user.id]);
+  r.length ? res.json({ ok: true }) : bad(res, "Not found", 404);
+}));
+app.put("/api/expenses-budget", auth, wrap(async (req, res) => {
+  const { month } = req.body || {}, amount = Math.round(+req.body?.amount);
+  if (!MONTH.test(month || "") || !(amount >= 0 && amount <= 1e8)) return bad(res, "Invalid budget");
+  await q("INSERT INTO monthly_budgets(user_id,month,amount) VALUES($1,$2,$3) ON CONFLICT (user_id,month) DO UPDATE SET amount=EXCLUDED.amount", [req.user.id, month, amount]);
+  res.json({ ok: true });
+}));
 
 // ---------- assistant ----------
 app.post("/api/assistant", wrap(async (req, res) => {
@@ -289,8 +355,80 @@ app.post("/api/reports", auth, wrap(async (req, res) => {
   const [r] = await q("INSERT INTO reports(user_id,filename,extracted_text,summary) VALUES($1,$2,$3,$4) RETURNING id,created_at", [req.user.id, (req.body.filename || "").toString().slice(0, 200), text, s]);
   res.json({ id: r.id, ...s });
 }));
-app.get("/api/reports", auth, wrap(async (req, res) => res.json(await q("SELECT id,filename,summary,created_at FROM reports WHERE user_id=$1 ORDER BY id DESC", [req.user.id]))));
+const RAI = require("./lib/reportAI");
+const { loadReport } = require("./lib/reportStore");
+const today10 = () => new Date().toISOString().slice(0, 10);
+const MIMES = { "image/png": 1, "image/jpeg": 1, "image/webp": 1, "application/pdf": 1 };
+
+app.post("/api/reports/analyze", auth, express.json({ limit: "9mb" }), wrap(async (req, res) => {
+  const { image, text = "", filename = "", report_date } = req.body || {};
+  const lang = RAI.LANGS[req.body?.language] ? req.body.language : "en";
+  let img = null;
+  if (image) {
+    const m = /^data:([\w/+.-]+);base64,(.+)$/s.exec(image);
+    if (!m || !MIMES[m[1]] || m[2].length > 8_500_000) return bad(res, "Upload a PNG, JPG, WEBP or PDF smaller than 6 MB");
+    img = { mimeType: m[1], data: m[2] };
+  }
+  const t = text.toString().slice(0, 20000);
+  if (!img && t.trim().length < 10) return bad(res, "Upload a report photo or paste its text");
+  let d, narrative, ai = true;
+  try {
+    d = await RAI.extract({ image: img, text: t });
+    if (!d.tests.length) return bad(res, "Could not find any lab values in this file. Try a clearer, straight photo of the full page.", 422);
+    narrative = await RAI.narrate(d, lang);
+  } catch (e) {
+    if (e.code !== "AI_UNAVAILABLE" || img || !t) return bad(res, e.message, e.code === "AI_UNAVAILABLE" ? 503 : 500);
+    ai = false; const f = RAI.fallback(t); d = f; narrative = f.summary; // text only: regex fallback in English
+    if (!d.tests.length) return bad(res, "No known lab values were recognised in the text", 422);
+  }
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(report_date || "") ? report_date : /^\d{4}-\d{2}-\d{2}$/.test(d.meta?.report_date || "") ? d.meta.report_date : today10();
+  const store = { meta: d.meta || {}, tests: d.tests, medicines_listed: d.medicines_listed || [], narrative: { [ai ? lang : "en"]: narrative }, ai };
+  const [row] = await q("INSERT INTO reports(user_id,filename,extracted_text,summary,report_date) VALUES($1,$2,$3,$4,$5) RETURNING id", [req.user.id, filename.toString().slice(0, 200), t || null, store, date]);
+  res.json({ id: row.id, filename, report_date: date, ...store, language: ai ? lang : "en", disclaimer: RAI.DISCLAIMER });
+}));
+
+app.get("/api/reports", auth, wrap(async (req, res) => {
+  const rows = await q("SELECT id FROM reports WHERE user_id=$1 ORDER BY report_date DESC NULLS LAST, id DESC", [req.user.id]);
+  const out = [];
+  for (const { id } of rows) { const r = await loadReport(req.user.id, id); out.push({ id: r.id, filename: r.filename, report_date: r.report_date, created_at: r.created_at, report_type: r.meta.report_type || null, lab: r.meta.lab || null, test_count: r.tests.length, abnormal_count: r.tests.filter((t) => t.status !== "normal").length }); }
+  res.json(out);
+}));
+app.get("/api/reports/:id", auth, wrap(async (req, res) => { const r = await loadReport(req.user.id, req.params.id); r ? res.json({ ...r, disclaimer: RAI.DISCLAIMER }) : bad(res, "Not found", 404); }));
+app.put("/api/reports/:id", auth, wrap(async (req, res) => {
+  const date = req.body?.report_date;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "") || isNaN(new Date(date))) return bad(res, "Valid date required");
+  const r = await q("UPDATE reports SET report_date=$3 WHERE id=$1 AND user_id=$2 RETURNING id", [+req.params.id, req.user.id, date]);
+  r.length ? res.json({ ok: true }) : bad(res, "Not found", 404);
+}));
+// write the summary in another language from the values already saved (no re-upload)
+app.post("/api/reports/:id/narrate", auth, wrap(async (req, res) => {
+  const lang = RAI.LANGS[req.body?.language] ? req.body.language : null;
+  if (!lang) return bad(res, "Unsupported language");
+  const r = await loadReport(req.user.id, req.params.id);
+  if (!r) return bad(res, "Not found", 404);
+  if (r.narrative[lang]?.overview) return res.json({ language: lang, narrative: r.narrative[lang] });
+  try {
+    const n = await RAI.narrate(r, lang);
+    const [row] = await q("SELECT summary FROM reports WHERE id=$1", [r.id]);
+    const base = row.summary?.tests ? row.summary : { meta: r.meta, tests: r.tests, medicines_listed: r.medicines_listed, narrative: r.narrative };
+    base.narrative = { ...(base.narrative || {}), [lang]: n };
+    await q("UPDATE reports SET summary=$2 WHERE id=$1", [r.id, base]);
+    res.json({ language: lang, narrative: n });
+  } catch (e) { bad(res, e.message, 503); }
+}));
+app.post("/api/reports/compare", auth, wrap(async (req, res) => {
+  const lang = RAI.LANGS[req.body?.language] ? req.body.language : "en";
+  const [cur, prev] = await Promise.all([loadReport(req.user.id, req.body?.currentId), loadReport(req.user.id, req.body?.previousId)]);
+  if (!cur || !prev) return bad(res, "Choose two of your saved reports", 404);
+  if (cur.id === prev.id) return bad(res, "Choose two different reports");
+  const [older, newer] = cur.report_date >= prev.report_date ? [prev, cur] : [cur, prev]; // always older -> newer, whatever order was picked
+  const d = RAI.diff(newer, older);
+  let narrative = null;
+  if (d.rows.length) try { narrative = await RAI.narrateCompare(d, lang, { before: older.report_date, now: newer.report_date }); } catch (e) { console.error("compare narrative:", e.message); }
+  res.json({ language: lang, older: { id: older.id, date: older.report_date, filename: older.filename }, newer: { id: newer.id, date: newer.report_date, filename: newer.filename }, ...d, narrative, disclaimer: RAI.DISCLAIMER });
+}));
 app.delete("/api/reports/:id", auth, wrap(async (req, res) => { await q("DELETE FROM reports WHERE id=$1 AND user_id=$2", [req.params.id, req.user.id]); res.json({ ok: true }); }));
+app.get("/api/report-languages", (_, res) => res.json(RAI.LANGS));
 
 // ---------- profile (consent-gated) + privacy ----------
 app.get("/api/profile", auth, wrap(async (req, res) => res.json((await q("SELECT * FROM profiles WHERE user_id=$1", [req.user.id]))[0] || { consent: false })));
@@ -310,7 +448,7 @@ app.get("/api/me/export", auth, wrap(async (req, res) => {
   const id = req.user.id;
   res.json({
     user: (await q("SELECT id,email,name,role,created_at FROM users WHERE id=$1", [id]))[0], profile: (await q("SELECT * FROM profiles WHERE user_id=$1", [id]))[0] || null,
-    plans: await q("SELECT * FROM plans WHERE user_id=$1", [id]), appointments: await q("SELECT * FROM appointments WHERE user_id=$1", [id]), reports: await q("SELECT * FROM reports WHERE user_id=$1", [id]), chats: await q("SELECT * FROM chat_messages WHERE user_id=$1", [id]),
+    plans: await q("SELECT * FROM plans WHERE user_id=$1", [id]), appointments: await q("SELECT * FROM appointments WHERE user_id=$1", [id]), expenses: await q("SELECT * FROM expenses WHERE user_id=$1", [id]), monthly_budgets: await q("SELECT * FROM monthly_budgets WHERE user_id=$1", [id]), test_plan: await q("SELECT * FROM test_plans WHERE user_id=$1", [id]), reports: await q("SELECT * FROM reports WHERE user_id=$1", [id]), chats: await q("SELECT * FROM chat_messages WHERE user_id=$1", [id]),
   });
 }));
 app.delete("/api/me", auth, wrap(async (req, res) => { await q("DELETE FROM users WHERE id=$1", [req.user.id]); res.json({ ok: true }); }));

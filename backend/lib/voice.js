@@ -3,6 +3,9 @@ const jwt = require("jsonwebtoken");
 const { GoogleGenAI, Modality, Type, StartSensitivity, EndSensitivity } = require("@google/genai");
 const { findNearby, prefetch, SPEC } = require("./places");
 const prompt = require("./voicePrompt");
+const reportPrompt = require("./voiceReportPrompt");
+const RAI = require("./reportAI");
+const { loadReport } = require("./reportStore");
 
 const MODEL = process.env.GEMINI_LIVE_MODEL || "gemini-4-live";
 const VOICES = { female: "Kore", male: "Charon" };
@@ -27,11 +30,24 @@ module.exports = function attachVoice(server) {
   wss.on("connection", async (client, req) => {
     const url = new URL(req.url, "http://x");
     const send = (o) => client.readyState === 1 && client.send(JSON.stringify(o));
-    try { jwt.verify(url.searchParams.get("token") || "", process.env.JWT_SECRET); }
+    let claims;
+    try { claims = jwt.verify(url.searchParams.get("token") || "", process.env.JWT_SECRET); }
     catch { send({ type: "error", message: "Login required" }); return client.close(); }
     if (!ai) { send({ type: "error", message: "GEMINI_API_KEY is not configured on the server" }); return client.close(); }
 
     const voice = VOICES[url.searchParams.get("voice")] || VOICES.female;
+    // "explain my report" mode: ?report=<id>[&compare=<olderId>]&lang=hi  (the report must belong to the logged-in user)
+    let reportInstruction = null;
+    if (url.searchParams.get("report")) {
+      try {
+        const lang = RAI.LANGS[url.searchParams.get("lang")] ? url.searchParams.get("lang") : "en";
+        const [cur, prev] = await Promise.all([loadReport(claims.id, url.searchParams.get("report")), url.searchParams.get("compare") ? loadReport(claims.id, url.searchParams.get("compare")) : null]);
+        if (!cur) throw new Error("report not found");
+        let compare = null;
+        if (prev && prev.id !== cur.id) { const [o, n] = cur.report_date >= prev.report_date ? [prev, cur] : [cur, prev]; compare = { older: { date: o.report_date }, newer: { date: n.report_date }, ...RAI.diff(n, o) }; }
+        reportInstruction = reportPrompt({ lang, report: cur, compare });
+      } catch (e) { send({ type: "error", message: "Could not load that report" }); return client.close(); }
+    }
     const loc = {}; // user's browser location, kept in memory for this call only
     let session, closed = false;
 
@@ -57,9 +73,9 @@ module.exports = function attachVoice(server) {
         model: MODEL,
         config: {
           responseModalities: [Modality.AUDIO],
-          systemInstruction: prompt,
+          systemInstruction: reportInstruction || prompt,
           speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
-          tools: TOOLS,
+          ...(reportInstruction ? {} : { tools: TOOLS }),
           ...(process.env.VOICE_DEBUG ? { outputAudioTranscription: {} } : {}),
           ...(/native-audio/.test(MODEL) ? { thinkingConfig: { thinkingBudget: 0 } } : {}), // 2.5 native-audio: no hidden reasoning pass; newer live models reject thinkingBudget
           realtimeInputConfig: { automaticActivityDetection: { // answer soon after the user stops talking
@@ -100,6 +116,6 @@ module.exports = function attachVoice(server) {
     if (closed) return session.close();
     noteGps();
     for (const b64 of pending) session.sendRealtimeInput({ audio: { data: b64, mimeType: "audio/pcm;rate=16000" } });
-    session.sendClientContent({ turns: [{ role: "user", parts: [{ text: "Start the conversation now with your short greeting." }] }], turnComplete: true });
+    session.sendClientContent({ turns: [{ role: "user", parts: [{ text: reportInstruction ? "Start now: greet me and explain my report as instructed." : "Start the conversation now with your short greeting." }] }], turnComplete: true });
   });
 };

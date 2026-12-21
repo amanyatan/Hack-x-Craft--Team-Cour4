@@ -2,13 +2,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Sparkles, CalendarCheck, LayoutDashboard, MessageSquare, IndianRupee, MapPin, Scale, Stethoscope, ClipboardList, FileText, ShieldCheck, Siren, Settings, PanelLeft, Moon, Sun, LogOut, Menu } from "lucide-react";
+import { Sparkles, CalendarCheck, LayoutDashboard, MessageSquare, IndianRupee, MapPin, Scale, Stethoscope, FlaskConical, Wallet, ClipboardList, FileText, ShieldCheck, Siren, Settings, PanelLeft, Moon, Sun, LogOut, Menu } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import Nav from "./Nav";
 
 const ITEMS = [
-  ["/ask-ai", "Ask AI", Sparkles], ["/compare", "Compare hospitals", Scale], ["/find-doctor", "Find my doctor", Stethoscope], ["/appointments", "Appointments", CalendarCheck], ["/dashboard", "Dashboard", LayoutDashboard], ["/assistant", "Text chat", MessageSquare], ["/estimate", "Cost estimator", IndianRupee],
-  ["/hospitals", "Hospitals", MapPin], ["/plans", "Plans", ClipboardList], ["/reports", "Reports", FileText], ["/verify", "Verify claims", ShieldCheck], ["/emergency", "Emergency", Siren],
+  ["/ask-ai", "Ask AI", Sparkles], ["/compare", "Compare hospitals", Scale], ["/find-doctor", "Find my doctor", Stethoscope], ["/tests", "Tests and budget", FlaskConical], ["/expenses", "Medical expenses", Wallet], ["/appointments", "Appointments", CalendarCheck], ["/dashboard", "Dashboard", LayoutDashboard], ["/assistant", "Text chat", MessageSquare], ["/estimate", "Cost estimator", IndianRupee],
+  ["/hospitals", "Hospitals", MapPin], ["/plans", "Plans", ClipboardList], ["/reports", "Report summary", FileText], ["/verify", "Verify claims", ShieldCheck], ["/emergency", "Emergency", Siren],
 ];
 
 export default function Shell({ children }) {

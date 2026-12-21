@@ -51,9 +51,19 @@ CREATE TABLE IF NOT EXISTS appointments (
   id SERIAL PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   clinic_name TEXT NOT NULL, specialty TEXT, concern TEXT, phone TEXT, address TEXT, lat DOUBLE PRECISION, lng DOUBLE PRECISION,
   scheduled_at TIMESTAMPTZ NOT NULL, patient_name TEXT, note TEXT, status TEXT NOT NULL DEFAULT 'requested', created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS expenses (
+  id SERIAL PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, spent_on DATE NOT NULL, category TEXT NOT NULL,
+  title TEXT NOT NULL, hospital TEXT, amount INT NOT NULL, note TEXT, created_at TIMESTAMPTZ DEFAULT now());
+CREATE INDEX IF NOT EXISTS expenses_user_date ON expenses(user_id, spent_on);
+CREATE TABLE IF NOT EXISTS monthly_budgets (
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, month TEXT NOT NULL, amount INT NOT NULL, PRIMARY KEY (user_id, month));
+CREATE TABLE IF NOT EXISTS test_plans (
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, treatment_id INT NOT NULL REFERENCES treatments(id) ON DELETE CASCADE,
+  times_per_month INT NOT NULL DEFAULT 1, PRIMARY KEY (user_id, treatment_id));
 CREATE TABLE IF NOT EXISTS reports (
   id SERIAL PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   filename TEXT, extracted_text TEXT, summary JSONB, created_at TIMESTAMPTZ DEFAULT now());
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS report_date DATE;
 `;
 
 async function migrate() {
