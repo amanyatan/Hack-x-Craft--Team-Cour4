@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Sparkles, CalendarCheck, LayoutDashboard, MessageSquare, IndianRupee, MapPin, Scale, Stethoscope, FlaskConical, Wallet, Pill, ClipboardList, FileText, ShieldCheck, Siren, Settings, Moon, Sun, Bell, Search, Flag, Ellipsis, X, UserRound } from "lucide-react";
-import { ChevronDown, LogOut } from "lucide-react";
+import { ChevronDown, LogOut, UserRound as UserIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "./AuthProvider";
 import { DashContext } from "./dashContext";
@@ -35,11 +35,14 @@ export default function Shell({ children }) {
   const [more, setMore] = useState(false);
   const [read, setRead] = useState([]);
   const [openG, setOpenG] = useState({});
+  const [acct, setAcct] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const acctRef = useRef(null);
   const navRef = useRef(null), railRef = useRef(null), linkRefs = useRef({}), bellRef = useRef(null), trayRef = useRef(null);
 
   useEffect(() => { setDark(localStorage.getItem("theme") === "dark"); try { setRead(JSON.parse(localStorage.getItem("read-notes") || "[]")); } catch {} }, []);
   useEffect(() => { document.documentElement.dataset.theme = dark ? "dark" : "light"; localStorage.setItem("theme", dark ? "dark" : "light"); }, [dark]);
-  useEffect(() => { setMore(false); setTray(false); setQ(""); setOpenG({}); }, [path]);
+  useEffect(() => { setMore(false); setTray(false); setQ(""); setAcct(false); }, [path]);
   const refresh = useCallback(() => { if (user) api("/dashboard").then(setData).catch(() => {}); }, [user]);
   useEffect(() => { refresh(); }, [refresh, path]);
 
@@ -49,9 +52,17 @@ export default function Shell({ children }) {
   const flat = groups.flatMap(([, l]) => l);
   const active = flat.find(([h]) => path.startsWith(h))?.[0];
 
-  // a section is open when it holds the current page, or when the user opened it; the others stay folded so the sidebar never needs a scrollbar
-  const activeGroup = groups.find(([, l]) => l.some(([h]) => h === active))?.[0];
-  const isOpen = (g) => openG[g] ?? g === activeGroup;
+  // every section starts open; the user can fold any of them
+  const isOpen = (g) => openG[g] ?? true;
+
+  useEffect(() => {
+    if (!acct && !confirm) return;
+    const away = (e) => { if (acct && !acctRef.current?.contains(e.target)) setAcct(false); };
+    const key = (e) => { if (e.key === "Escape") { setAcct(false); setConfirm(false); } };
+    document.addEventListener("pointerdown", away); document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); };
+  }, [acct, confirm]);
+  const signOut = () => { logout(); window.location.assign("/"); };
 
   // notifications are built from the dashboard data
   const notes = useMemo(() => {
@@ -108,13 +119,6 @@ export default function Shell({ children }) {
                 </div>);
             })}
           </div>
-          <div className="side-foot">
-            <button type="button" className="side-user" onClick={() => router.push("/profile")} aria-label="Your profile">
-              <span className="avatar" style={{ width: 38, height: 38, fontSize: 13 }}>{initials(user.name)}</span>
-              <span><b>{user.name}</b><small>{user.email}</small></span>
-            </button>
-            <button type="button" className="side-out" onClick={() => { logout(); window.location.assign("/"); }}><LogOut size={18} />Log out</button>
-          </div>
         </aside>
 
         <div className="main-col">
@@ -137,10 +141,17 @@ export default function Shell({ children }) {
                   {notes.length ? notes.map((n) => <Link key={n.id} href={n.href} className={`it ${read.includes(n.id) ? "" : "un"}`} onClick={() => setTray(false)}><span>{n.text}<small>{n.ago}</small></span></Link>) : <p className="muted small" style={{ margin: 0 }}>You are all caught up.</p>}
                 </div>}
               </div>
-              <button type="button" className="who" onClick={() => router.push("/profile")} aria-label={`Account for ${user.name}`}>
-                <span className="avatar" style={{ width: 44, height: 44, fontSize: 14 }}>{initials(user.name)}</span>
-                <span className="me"><b>{user.name}</b><small>{user.email}</small></span>
-              </button>
+              <div ref={acctRef} style={{ position: "relative" }}>
+                <button type="button" className="who" aria-haspopup="menu" aria-expanded={acct} onClick={() => setAcct((o) => !o)} aria-label={`Account for ${user.name}`}>
+                  <span className="avatar" style={{ width: 44, height: 44, fontSize: 14 }}>{initials(user.name)}</span>
+                  <span className="me"><b>{user.name}</b><small>{user.email}</small></span>
+                </button>
+                {acct && <div className="acct-pop" role="menu">
+                  <div className="who-card"><b>{user.name}</b><small>{user.email}</small></div>
+                  <Link href="/profile" role="menuitem" onClick={() => setAcct(false)}><UserIcon size={18} />Profile &amp; privacy</Link>
+                  <button type="button" role="menuitem" className="out" onClick={() => { setAcct(false); setConfirm(true); }}><LogOut size={18} />Log out</button>
+                </div>}
+              </div>
             </div>
           </header>
           <main className="content fy-scroll"><div className="wrap">{children}</div></main>
@@ -152,7 +163,7 @@ export default function Shell({ children }) {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "4px 8px" }}><b>More</b><button className="icon" onClick={() => setMore(false)} aria-label="Close"><X size={18} /></button></div>
               {groups.map(([g, list]) => { const rest = list.filter(([h]) => !PHONE_MAIN.some(([m]) => m === h)); return rest.length ? <div key={g}><p className="g">{g}</p>{rest.map(([h, l, Icon]) => <Link key={h} href={h} className={h === active ? "on" : ""}><Icon size={19} />{l}</Link>)}</div> : null; })}
               <p className="g">Account</p>
-              <a href="#" onClick={(ev) => { ev.preventDefault(); logout(); window.location.assign("/"); }}>Log out</a>
+              <a href="#" onClick={(ev) => { ev.preventDefault(); setMore(false); setConfirm(true); }}>Log out</a>
             </div></>}
           <ul>
             {PHONE_MAIN.map(([h, l, Icon]) => <li key={h}><Link href={h} className={path.startsWith(h) ? "on" : ""}><Icon size={20} />{l}</Link></li>)}
@@ -160,6 +171,18 @@ export default function Shell({ children }) {
           </ul>
         </div>
       </div>
+      {confirm && (
+        <div className="fy-modal" role="presentation" onClick={() => setConfirm(false)}>
+          <div className="box" role="alertdialog" aria-modal="true" aria-labelledby="lo-t" aria-describedby="lo-d" onClick={(ev) => ev.stopPropagation()}>
+            <span className="ic"><LogOut size={22} /></span>
+            <h2 id="lo-t">Log out of NuroCare?</h2>
+            <p id="lo-d">You will need to log in again to see your dashboard, reports and reminders. Nothing is deleted.</p>
+            <div className="row">
+              <button type="button" className="ghost" autoFocus onClick={() => setConfirm(false)}>Stay logged in</button>
+              <button type="button" className="danger" onClick={signOut}>Log out</button>
+            </div>
+          </div>
+        </div>)}
     </DashContext.Provider>
   );
 }
