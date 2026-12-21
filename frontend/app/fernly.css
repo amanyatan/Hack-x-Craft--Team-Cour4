@@ -268,3 +268,37 @@ img,svg,video,canvas{max-width:100%}
 .fy-modal .ghost{background:var(--muted);color:var(--foreground)}.fy-modal .ghost:hover{filter:brightness(.96)}
 .fy-modal .danger{background:#c0332b;color:#fff}.fy-modal .danger:hover{background:#a82a23}
 @keyframes fy-fade{from{opacity:0}}@keyframes fy-rise{from{opacity:0;transform:translateY(14px) scale(.97)}}
+
+/* ---------- Ask AI: guide choice, call screen with mascot and captions, results that rise in ---------- */
+.ai-start{display:grid;gap:14px;max-width:720px}
+.ai-step-h{margin:6px 0 0;font-size:14px;font-weight:600;color:var(--muted-foreground)}
+.ai-voices{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ai-voice{display:grid;justify-items:center;gap:2px;padding:16px 10px 14px;border:0;border-radius:22px;background:var(--muted);color:var(--foreground);font:inherit;cursor:pointer;box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .2s,background .2s,transform .2s}
+.ai-voice:hover{transform:translateY(-2px)}
+.ai-voice.on{background:var(--card);box-shadow:inset 0 0 0 2px var(--fy-700),var(--fy-shadow)}
+.ai-voice b{font-size:18px}.ai-voice small{color:var(--muted-foreground);font-size:13px}
+.ai-mini{display:inline-grid;place-items:center;position:relative}
+.ai-go{justify-self:start;padding:14px 26px;font-size:16px}
+.ai-eg{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.ai-eg li{padding:10px 14px;border-radius:14px;background:var(--muted);font-size:14.5px}
+.ai-call{display:grid;justify-items:center;gap:6px;text-align:center;padding:28px 18px}
+.ai-stage{position:relative;display:grid;place-items:center;width:260px;height:260px}
+.ai-stage i{position:absolute;inset:30px;border-radius:50%;background:var(--fy-700);opacity:0}
+.ai-stage.talk i{animation:ai-ring 1.6s ease-out infinite}.ai-stage.talk i:nth-child(2){animation-delay:.5s}.ai-stage.talk i:nth-child(3){animation-delay:1s}
+.ai-stage.listen i:first-child{animation:ai-breathe 2.4s ease-in-out infinite;opacity:.12}
+.ai-big{position:relative;z-index:1;border-radius:50%;background:var(--card);box-shadow:var(--fy-shadow);padding:10px}
+.ai-name{margin:4px 0 0;font-size:24px}
+.ai-status{margin:0;color:var(--fy-700);font-weight:600}
+.ai-search{display:flex;align-items:center;gap:10px;margin:6px 0 0;padding:8px 16px;border-radius:99px;background:var(--fy-soft,#e7f3ec);font-weight:600;color:var(--fy-800,#145733)}
+.ai-dots{display:inline-flex;gap:4px}.ai-dots i{width:7px;height:7px;border-radius:50%;background:currentColor;animation:ai-bounce 1s ease-in-out infinite}.ai-dots i:nth-child(2){animation-delay:.15s}.ai-dots i:nth-child(3){animation-delay:.3s}
+.ai-caps{display:grid;gap:8px;width:min(560px,100%);min-height:96px;margin:10px 0 6px;padding:14px 16px;border-radius:20px;background:var(--muted);text-align:left}
+.ai-caps p{margin:0;font-size:15px;line-height:1.45}.ai-caps small{display:block;font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted-foreground)}
+.ai-caps .ai{color:var(--foreground)}.ai-caps .you{color:var(--muted-foreground)}
+.ai-bar{align-items:center}
+.ai-rise{opacity:0;animation:ai-rise .6s cubic-bezier(.22,1,.36,1) forwards}
+@keyframes ai-rise{from{opacity:0;transform:translateY(22px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes ai-ring{from{transform:scale(.7);opacity:.28}to{transform:scale(1.35);opacity:0}}
+@keyframes ai-breathe{50%{transform:scale(1.18)}}
+@keyframes ai-bounce{50%{transform:translateY(-5px);opacity:.5}}
+@media (prefers-reduced-motion:reduce){.ai-rise{animation:none;opacity:1}.ai-stage i,.ai-dots i{animation:none!important}}
+@media (max-width:560px){.ai-stage{width:220px;height:220px}.ai-voices{gap:8px}}

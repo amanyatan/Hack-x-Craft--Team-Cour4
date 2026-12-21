@@ -9,6 +9,8 @@ const { loadReport } = require("./reportStore");
 
 const MODEL = process.env.GEMINI_LIVE_MODEL || "gemini-4-live";
 const VOICES = { female: "Kore", male: "Charon" };
+// the two guides the user can pick: Asha (nurse) and Kamran. Same rules, own name, own grammatical gender
+const PERSONAS = { female: { name: "Asha", gender: "female" }, male: { name: "Kamran", gender: "male" } };
 const TOOLS = [{ functionDeclarations: [{
   name: "find_nearby_doctors",
   description: "Find real nearby doctors, clinics and hospitals (with phone numbers when known) and show them on the user's screen with booking buttons. Call it once you know the specialty the user needs. Uses the user's GPS location if shared, or a city/area name.",
@@ -35,7 +37,9 @@ module.exports = function attachVoice(server) {
     catch { send({ type: "error", message: "Login required" }); return client.close(); }
     if (!ai) { send({ type: "error", message: "GEMINI_API_KEY is not configured on the server" }); return client.close(); }
 
-    const voice = VOICES[url.searchParams.get("voice")] || VOICES.female;
+    const voiceKey = VOICES[url.searchParams.get("voice")] ? url.searchParams.get("voice") : "female";
+    const voice = VOICES[voiceKey], persona = PERSONAS[voiceKey];
+    const sysPrompt = prompt.replace(/Asha/g, persona.name) + `\n\n# Who you are\nYour name is ${persona.name} and you are ${persona.gender}. In Hindi and other gendered languages always use ${persona.gender} forms about yourself.`;
     // "explain my report" mode: ?report=<id>[&compare=<olderId>]&lang=hi  (the report must belong to the logged-in user)
     let reportInstruction = null;
     if (url.searchParams.get("report")) {
@@ -73,10 +77,11 @@ module.exports = function attachVoice(server) {
         model: MODEL,
         config: {
           responseModalities: [Modality.AUDIO],
-          systemInstruction: reportInstruction || prompt,
+          systemInstruction: reportInstruction || sysPrompt,
           speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
           ...(reportInstruction ? {} : { tools: TOOLS }),
-          ...(process.env.VOICE_DEBUG ? { outputAudioTranscription: {} } : {}),
+          // live captions for the call screen: forwarded to the browser as text, never stored
+          outputAudioTranscription: {}, inputAudioTranscription: {},
           ...(/native-audio/.test(MODEL) ? { thinkingConfig: { thinkingBudget: 0 } } : {}), // 2.5 native-audio: no hidden reasoning pass; newer live models reject thinkingBudget
           realtimeInputConfig: { automaticActivityDetection: { // answer soon after the user stops talking
             startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH, endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_HIGH,
@@ -86,6 +91,7 @@ module.exports = function attachVoice(server) {
           onopen: () => send({ type: "ready" }),
           onmessage: (m) => {
             if (m.toolCall) {
+              send({ type: "searching" });
               Promise.all(m.toolCall.functionCalls.map(async (fc) => {
                 let out; const t0 = Date.now();
                 try { out = fc.name === "find_nearby_doctors" ? await findNearby(fc.args, loc) : { error: "Unknown tool" }; }
@@ -101,6 +107,8 @@ module.exports = function attachVoice(server) {
             // raw PCM16 24 kHz as a binary frame: no JSON/base64 on the way to the speaker
             for (const p of sc.modelTurn?.parts || []) if (p.inlineData?.data && client.readyState === 1) client.send(Buffer.from(p.inlineData.data, "base64"), { binary: true });
             if (process.env.VOICE_DEBUG && sc.outputTranscription?.text) console.log("[agent]", sc.outputTranscription.text);
+            if (sc.inputTranscription?.text) send({ type: "caption", who: "you", text: sc.inputTranscription.text });
+            if (sc.outputTranscription?.text) send({ type: "caption", who: "ai", text: sc.outputTranscription.text });
             if (sc.interrupted) send({ type: "interrupted" });
             if (sc.turnComplete) send({ type: "turn_complete" });
           },
@@ -116,6 +124,6 @@ module.exports = function attachVoice(server) {
     if (closed) return session.close();
     noteGps();
     for (const b64 of pending) session.sendRealtimeInput({ audio: { data: b64, mimeType: "audio/pcm;rate=16000" } });
-    session.sendClientContent({ turns: [{ role: "user", parts: [{ text: reportInstruction ? "Start now: greet me and explain my report as instructed." : "Start the conversation now with your short greeting." }] }], turnComplete: true });
+    session.sendClientContent({ turns: [{ role: "user", parts: [{ text: reportInstruction ? "Start now: greet me and explain my report as instructed." : "Start the conversation now with your short greeting, using your own name." }] }], turnComplete: true });
   });
 };
