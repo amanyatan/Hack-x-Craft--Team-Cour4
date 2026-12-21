@@ -303,6 +303,41 @@ app.put("/api/expenses-budget", auth, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// ---------- follow-up and medicine reminder calls (Sarvam voice agent) ----------
+const REM = require("./lib/reminders");
+const REM_LANGS = require("./lib/reminderCopy").LANGS;
+app.get("/api/reminders", auth, wrap(async (req, res) => {
+  const [r] = await q("SELECT phone,language,times,enabled,consent_at FROM med_reminders WHERE user_id=$1", [req.user.id]);
+  const history = await q("SELECT slot_date::text AS date, slot_time AS time, status, created_at FROM reminder_calls WHERE user_id=$1 ORDER BY id DESC LIMIT 8", [req.user.id]);
+  const ready = (await q("SELECT language FROM voice_agents")).map((x) => x.language);
+  res.json({ reminder: r || null, history, ready, languages: Object.fromEntries(Object.entries(REM_LANGS).map(([k, v]) => [k, { name: v.name, native: v.native, text: v.text }])) });
+}));
+app.put("/api/reminders", auth, wrap(async (req, res) => {
+  const b = req.body || {}, phone = REM.normPhone(b.phone), language = REM_LANGS[b.language] ? b.language : null;
+  const times = [...new Set((Array.isArray(b.times) ? b.times : []).map(String))].sort();
+  if (!phone) return bad(res, "Enter a valid 10-digit Indian mobile number");
+  if (!language) return bad(res, "Choose a language");
+  if (times.length > 4 || times.some((t) => !REM.hhmm.test(t))) return bad(res, "Choose up to 4 times (HH:MM)");
+  const enabled = !!b.enabled;
+  if (enabled && !times.length) return bad(res, "Add at least one time");
+  if (enabled && !b.consent) return bad(res, "Please agree to receive reminder calls");
+  if (enabled && !(await q("SELECT 1 FROM voice_agents WHERE language=$1", [language])).length) return bad(res, `The ${REM_LANGS[language].name} voice agent is not ready yet`, 503);
+  await q(`INSERT INTO med_reminders(user_id,phone,language,times,enabled,consent_at,updated_at) VALUES($1,$2,$3,$4,$5,CASE WHEN $6 THEN now() END,now())
+    ON CONFLICT (user_id) DO UPDATE SET phone=$2,language=$3,times=$4,enabled=$5,consent_at=CASE WHEN $6 THEN COALESCE(med_reminders.consent_at,now()) ELSE med_reminders.consent_at END,updated_at=now()`,
+  [req.user.id, phone, language, times, enabled, !!b.consent]);
+  res.json({ ok: true });
+}));
+// "call me now" so a user can hear what the reminder sounds like: only their own saved number, 3 a day
+app.post("/api/reminders/test", auth, wrap(async (req, res) => {
+  const [r] = await q("SELECT * FROM med_reminders WHERE user_id=$1 AND consent_at IS NOT NULL", [req.user.id]);
+  if (!r) return bad(res, "Save your number and agree to the calls first");
+  const { date } = REM.nowIst();
+  const [{ n }] = await q("SELECT count(*)::int n FROM reminder_calls WHERE user_id=$1 AND slot_date=$2 AND slot_time LIKE 'test-%'", [req.user.id, date]);
+  if (n >= 3) return bad(res, "You can request 3 test calls a day", 429);
+  const out = await REM.claimAndCall(r, date, `test-${Date.now()}`);
+  out?.ok ? res.json({ ok: true }) : bad(res, out?.error || "Could not place the call", 502);
+}));
+
 // ---------- assistant ----------
 app.post("/api/assistant", wrap(async (req, res) => {
   const message = (req.body?.message || "").toString().trim().slice(0, 1000);
@@ -448,7 +483,7 @@ app.get("/api/me/export", auth, wrap(async (req, res) => {
   const id = req.user.id;
   res.json({
     user: (await q("SELECT id,email,name,role,created_at FROM users WHERE id=$1", [id]))[0], profile: (await q("SELECT * FROM profiles WHERE user_id=$1", [id]))[0] || null,
-    plans: await q("SELECT * FROM plans WHERE user_id=$1", [id]), appointments: await q("SELECT * FROM appointments WHERE user_id=$1", [id]), expenses: await q("SELECT * FROM expenses WHERE user_id=$1", [id]), monthly_budgets: await q("SELECT * FROM monthly_budgets WHERE user_id=$1", [id]), test_plan: await q("SELECT * FROM test_plans WHERE user_id=$1", [id]), reports: await q("SELECT * FROM reports WHERE user_id=$1", [id]), chats: await q("SELECT * FROM chat_messages WHERE user_id=$1", [id]),
+    plans: await q("SELECT * FROM plans WHERE user_id=$1", [id]), appointments: await q("SELECT * FROM appointments WHERE user_id=$1", [id]), expenses: await q("SELECT * FROM expenses WHERE user_id=$1", [id]), monthly_budgets: await q("SELECT * FROM monthly_budgets WHERE user_id=$1", [id]), test_plan: await q("SELECT * FROM test_plans WHERE user_id=$1", [id]), reminders: await q("SELECT phone,language,times,enabled,consent_at FROM med_reminders WHERE user_id=$1", [id]), reports: await q("SELECT * FROM reports WHERE user_id=$1", [id]), chats: await q("SELECT * FROM chat_messages WHERE user_id=$1", [id]),
   });
 }));
 app.delete("/api/me", auth, wrap(async (req, res) => { await q("DELETE FROM users WHERE id=$1", [req.user.id]); res.json({ ok: true }); }));
@@ -550,4 +585,4 @@ app.use((req, res) => bad(res, "Not found", 404));
 app.use((err, req, res, _next) => { console.error(err); bad(res, "Server error", 500); });
 
 const port = process.env.PORT || 5000;
-migrate().then(() => { const s = app.listen(port, () => console.log(`Backend running on :${port}`)); require("./lib/voice")(s); }).catch((e) => { console.error("Startup failed:", e.message); process.exit(1); });
+migrate().then(() => { const s = app.listen(port, () => console.log(`Backend running on :${port}`)); require("./lib/voice")(s); require("./lib/reminders").startScheduler(); }).catch((e) => { console.error("Startup failed:", e.message); process.exit(1); });

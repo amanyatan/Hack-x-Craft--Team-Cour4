@@ -60,6 +60,14 @@ CREATE TABLE IF NOT EXISTS monthly_budgets (
 CREATE TABLE IF NOT EXISTS test_plans (
   user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, treatment_id INT NOT NULL REFERENCES treatments(id) ON DELETE CASCADE,
   times_per_month INT NOT NULL DEFAULT 1, PRIMARY KEY (user_id, treatment_id));
+CREATE TABLE IF NOT EXISTS med_reminders (
+  user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, phone TEXT NOT NULL, language TEXT NOT NULL DEFAULT 'hi',
+  times TEXT[] NOT NULL DEFAULT '{}', enabled BOOLEAN NOT NULL DEFAULT false, consent_at TIMESTAMPTZ, updated_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS reminder_calls (
+  id SERIAL PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, slot_date DATE NOT NULL, slot_time TEXT NOT NULL,
+  status TEXT NOT NULL, attempt_id TEXT, error TEXT, created_at TIMESTAMPTZ DEFAULT now(), UNIQUE (user_id, slot_date, slot_time));
+CREATE TABLE IF NOT EXISTS voice_agents (
+  language TEXT PRIMARY KEY, app_id TEXT NOT NULL, app_version INT NOT NULL, updated_at TIMESTAMPTZ DEFAULT now());
 CREATE TABLE IF NOT EXISTS reports (
   id SERIAL PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   filename TEXT, extracted_text TEXT, summary JSONB, created_at TIMESTAMPTZ DEFAULT now());

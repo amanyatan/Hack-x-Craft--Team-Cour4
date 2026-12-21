@@ -6,3 +6,4 @@ _ref
 .env.local
 !.env.example
 _be.log*
+.sarvam-oauth.json
