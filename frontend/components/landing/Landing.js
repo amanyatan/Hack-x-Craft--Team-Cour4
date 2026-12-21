@@ -11,6 +11,7 @@ import {
 import { useAuth } from "@/components/AuthProvider";
 import Loader from "./Loader";
 import Iris from "./Iris";
+import FeaturePanel from "./FeaturePanel";
 import "./landing.css";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
@@ -33,17 +34,6 @@ const FAQ = [
   ["Who is it for?", "Patients in Tier 2 and Tier 3 India, where price and choice are hardest to see, and administrators who keep facility data fresh."],
   ["What happens to my health data?", "It is stored only with your consent, and you can export or delete it at any time."],
 ];
-
-const stepCard = ([n, t, d, img, tags], eager = false) => (
-  <article className="ld-hs-card" key={n}>
-    <div className="ld-hs-img"><img src={img} alt="" width="1600" height="1067" loading={eager ? "eager" : "lazy"} /><span className="ld-hs-n">{n}</span></div>
-    <div className="ld-hs-body">
-      <h3>{t}</h3>
-      <p>{d}</p>
-      <div className="ld-tags">{tags.map((x) => <span key={x}>{x}</span>)}</div>
-    </div>
-  </article>
-);
 
 // The text that slides over the hero: "Your health, our priority" with the NuroCare logo as an inline tile and a circle that opens onto "How it works".
 const IRIS_WORDS = ["Your", "health,", { node: <span className="ld-ir-tile"><img src="/logo.svg" alt="" width="64" height="64" /></span> }, "\n", "our", "priority."];
@@ -225,24 +215,14 @@ export default function Landing() {
 
         {/* ---------- iris scroll: slides over the hero, its circle opens onto "How it works" ---------- */}
         <Iris
-          words={IRIS_WORDS} at={IRIS_AT} length={3} revealShare={0.45} ground="var(--ld-bg)" ink="var(--ld-g3)"
+          words={IRIS_WORDS} at={IRIS_AT} length={2} revealShare={0.45} ground="var(--ld-bg)" ink="var(--ld-g3)"
           anchorId="how"
           visual={(
-            <div className="ld-hs" aria-hidden>
-              <div className="ld-hs-track">
-                <div className="ld-hs-intro">
-                  <h2 className="ld-h2">From the first symptom to a budgeted plan.</h2>
-                  <p className="ld-lead">One workflow, four steps. Keep scrolling and the story slides across.</p>
-                  <span className="ld-hint">Scroll <ArrowRight size={16} /></span>
-                </div>
-                {STEPS.map((step) => stepCard(step, true))}
-                <div className="ld-hs-end">
-                  <h3>Ready when you are.</h3>
-                  <Link href={cta[0]} className="ld-btn" tabIndex={-1}>{cta[1]}<span className="ld-arrow"><ArrowUpRight size={16} /></span></Link>
-                </div>
-              </div>
-              <div className="ld-hs-prog"><i /></div>
-            </div>
+            <FeaturePanel
+              title="From the first symptom to a budgeted plan."
+              lead="One workflow, four steps."
+              items={STEPS.map(([n, title, text, img, tags]) => ({ n, title, text, img, tags }))}
+            />
           )}
         />
 
@@ -258,36 +238,19 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* ---------- features ---------- */}
-        <section className="ld-sec" id="features">
+        {/* ---------- the rest of the toolkit, in one slim row ---------- */}
+        <section className="ld-sec ld-also" id="features">
           <div className="ld-wrap">
             <div className="ld-head" data-rv>
               <h2 className="ld-h2">Everything between &ldquo;I feel unwell&rdquo; and &ldquo;I know what to expect&rdquo;.</h2>
             </div>
-            <div className="ld-bento" data-rvs>
-              <article className="ld-bt ld-bt-g ld-bt-w2">
-                <span className="ld-ic ld-ic-w"><MessageSquare size={20} /></span>
-                <h3>AI assistant in English + हिन्दी</h3>
-                <p>Describe symptoms and get the right specialty to see, plus automatic emergency alerts. Never a diagnosis.</p>
-                <div className="ld-chat">
-                  <span className="u">My father has chest pain since morning</span>
-                  <span className="a">This can be serious. Call 108 or 112 now. Then see a cardiologist.</span>
-                </div>
-              </article>
-              <article className="ld-bt"><span className="ic"><IndianRupee size={20} /></span><h3>Cost estimator</h3><p>Itemised ranges by city tier, hospital type and room, with a confidence level and sources.</p></article>
-              <article className="ld-bt ld-bt-img">
-                <img src="/landing/corridor.jpg" alt="" width="1600" height="1067" loading="lazy" />
-                <div><span className="ld-ic ld-ic-w"><MapPin size={20} /></span><h3>Hospital discovery</h3><p>Nearby hospitals, clinics and diagnostic centres by specialty, distance and price.</p></div>
-              </article>
-              <article className="ld-bt"><span className="ic"><Scale size={20} /></span><h3>Compare &amp; decide</h3><p>Side-by-side comparison with a ranking that explains why a hospital is recommended.</p></article>
-              <article className="ld-bt"><span className="ic"><ClipboardList size={20} /></span><h3>Healthcare plans</h3><p>Budgets, planned visits and tests, expense tracking and appointment reminders.</p></article>
-              <article className="ld-bt ld-bt-w2 ld-bt-soft">
-                <span className="ic"><FileText size={20} /></span>
-                <h3>Report summaries + OCR</h3>
-                <p>Upload a lab report. Text is extracted in your browser and key values are flagged when they fall out of range.</p>
-                <div className="ld-vals"><span>Hemoglobin <b>11.2</b><em className="lo">low</em></span><span>Fasting sugar <b>92</b><em>ok</em></span><span>Vitamin D <b>14</b><em className="lo">low</em></span></div>
-              </article>
-            </div>
+            <ul className="ld-also-row" data-rvs>
+              <li><MessageSquare size={22} /><b>Symptom chat</b><span>Right specialty, emergency alerts</span></li>
+              <li><MapPin size={22} /><b>Find a doctor</b><span>Nearby, by specialty and price</span></li>
+              <li><Scale size={22} /><b>Compare hospitals</b><span>Ranked, with the reasons</span></li>
+              <li><FileText size={22} /><b>Report summaries</b><span>Plain language, 10 languages</span></li>
+              <li><ClipboardList size={22} /><b>Plan and track</b><span>Budget, tests, expenses</span></li>
+            </ul>
           </div>
         </section>
 
@@ -368,20 +331,19 @@ export default function Landing() {
         {/* ---------- safety ---------- */}
         <section className="ld-sec" id="safety">
           <div className="ld-wrap">
-            <div className="ld-safe" data-rv>
-              <div className="ld-safe-top">
+            <div className="ld-safe2" data-rv>
+              <div className="ld-safe2-copy">
                 <h2 className="ld-h2">A navigation aid, not a doctor.</h2>
+                <ul>
+                  <li><Stethoscope size={20} /><div><b>No diagnoses, no prescriptions</b><span>It tells you which kind of doctor to see, never what disease you have.</span></div></li>
+                  <li><Siren size={20} /><div><b>Emergencies come first</b><span>Words like chest pain trigger an instant 108 / 112 alert.</span></div></li>
+                  <li><ShieldCheck size={20} /><div><b>Your data, your call</b><span>Stored only with your consent. Export or delete any time.</span></div></li>
+                </ul>
               </div>
-              <div className="ld-stats">
-                <div><b><span data-count="2">2</span></b><small>languages · English + हिन्दी</small></div>
-                <div><b><span data-count="108">108</span><span> / 112</span></b><small>emergency prompts</small></div>
-                <div><b><span data-count="0">0</span></b><small>diagnoses given</small></div>
-              </div>
-              <div className="ld-pr">
-                <div><ShieldCheck size={20} /><h3>Indicative, never final</h3><p>Every estimate is labelled with its data source.</p></div>
-                <div><Stethoscope size={20} /><h3>Guidance, not diagnosis</h3><p>Which specialty to see, plus automatic emergency alerts.</p></div>
-                <div><FileText size={20} /><h3>Consent-based data</h3><p>Health data is stored only with your consent.</p></div>
-                <div><X size={20} /><h3>Export or delete</h3><p>Take your data with you or remove it, any time.</p></div>
+              <div className="ld-safe2-vis" aria-hidden>
+                <div className="ld-alert"><span className="ic"><Siren size={22} /></span><div><b>Emergency words detected</b><span>&ldquo;chest pain since morning&rdquo;</span></div></div>
+                <div className="ld-alert-call"><small>Call right away</small><b>108 / 112</b></div>
+                <div className="ld-alert-note"><Check size={15} />Then see a cardiologist. No diagnosis given.</div>
               </div>
             </div>
           </div>
