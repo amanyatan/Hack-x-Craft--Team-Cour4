@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Sparkles, CalendarCheck, LayoutDashboard, MessageSquare, IndianRupee, MapPin, Scale, Stethoscope, FlaskConical, Wallet, Pill, ClipboardList, FileText, ShieldCheck, Siren, Settings, Moon, Sun, Bell, Search, Flag, Ellipsis, X, UserRound } from "lucide-react";
+import { Sparkles, CalendarCheck, LayoutDashboard, MessageSquare, IndianRupee, MapPin, Scale, Stethoscope, FlaskConical, Wallet, Pill, ClipboardList, FileText, ShieldCheck, Siren, Settings, Bell, Search, Flag, Ellipsis, X, UserRound } from "lucide-react";
 import { ChevronDown, History, LogOut, UserRound as UserIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "./AuthProvider";
@@ -28,7 +28,6 @@ export default function Shell({ children }) {
   const { user, ready, logout } = useAuth();
   const path = usePathname();
   const router = useRouter();
-  const [dark, setDark] = useState(false);
   const [data, setData] = useState(null);
   const [q, setQ] = useState("");
   const [tray, setTray] = useState(false);
@@ -40,8 +39,9 @@ export default function Shell({ children }) {
   const acctRef = useRef(null);
   const navRef = useRef(null), railRef = useRef(null), linkRefs = useRef({}), bellRef = useRef(null), trayRef = useRef(null);
 
-  useEffect(() => { setDark(localStorage.getItem("theme") === "dark"); try { setRead(JSON.parse(localStorage.getItem("read-notes") || "[]")); } catch {} }, []);
-  useEffect(() => { document.documentElement.dataset.theme = dark ? "dark" : "light"; localStorage.setItem("theme", dark ? "dark" : "light"); }, [dark]);
+  useEffect(() => { try { setRead(JSON.parse(localStorage.getItem("read-notes") || "[]")); } catch {} }, []);
+  // light theme only: clear a dark choice saved earlier so nobody stays stuck in it
+  useEffect(() => { document.documentElement.dataset.theme = "light"; localStorage.removeItem("theme"); }, []);
   useEffect(() => { setMore(false); setTray(false); setQ(""); setAcct(false); }, [path]);
   const refresh = useCallback(() => { if (user) api("/dashboard").then(setData).catch(() => {}); }, [user]);
   useEffect(() => { refresh(); }, [refresh, path]);
@@ -131,7 +131,6 @@ export default function Shell({ children }) {
               {hits.length > 0 && <div className="search-pop">{hits.map(([h, l, Icon], i) => <Link key={h} href={h} className={i === 0 ? "hi" : ""}><Icon />{l}</Link>)}</div>}
             </form>
             <div className="top-actions">
-              <button type="button" className="round" onClick={() => setDark(!dark)} aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}>{dark ? <Sun size={20} /> : <Moon size={20} />}</button>
               <div style={{ position: "relative" }}>
                 <button ref={bellRef} type="button" className="round" aria-expanded={tray} aria-label={unread.length ? `Notifications, ${unread.length} new` : "Notifications"} onClick={() => setTray((o) => !o)}>
                   <Bell size={20} />{unread.length > 0 && <span className="dot" />}
