@@ -1,7 +1,7 @@
 "use client";
 import { Heart, Languages, Lock, Stethoscope } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
-import { PageShell, CtaButtons } from "./Marketing";
+import { PageShell, CtaBlock } from "./Marketing";
 
 const VALUES = [
   [Stethoscope, "Guidance, not diagnosis", "We tell you which kind of doctor to see and when to rush to an emergency. We never name a disease as the cause and never suggest medicines."],
@@ -72,10 +72,8 @@ export default function AboutPage() {
       </section>
 
       <section className="ld-sec ld-pg-sec">
-        <div className="ld-wrap ld-pg-cta">
-          <h2 className="ld-h2">Try NuroCare.</h2>
-          <p className="ld-lead">Free to start, in English or Hindi.</p>
-          <CtaButtons user={user} />
+        <div className="ld-wrap">
+          <CtaBlock user={user} title="Try NuroCare." text="Find the right doctor and see the likely cost before you walk in." />
         </div>
       </section>
     </PageShell>

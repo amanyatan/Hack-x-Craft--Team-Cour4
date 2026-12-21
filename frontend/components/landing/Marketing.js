@@ -1,8 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Plus_Jakarta_Sans } from "next/font/google";
-import { ArrowUpRight, Menu, X } from "lucide-react";
+import { ArrowUpRight, Check, Menu, X } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import "./landing.css";
 
@@ -62,9 +62,29 @@ export function PageShell({ active, children }) {
     </div>
   );
 }
-export const CtaButtons = ({ user }) => (
-  <div className="ld-cta-row">
-    <Link href={user ? "/dashboard" : "/signup"} className="ld-btn">{user ? "Open dashboard" : "Get started free"}<span className="ld-arrow"><ArrowUpRight size={16} /></span></Link>
-    {!user && <Link href="/login" className="ld-btn ld-btn-line">Log in</Link>}
-  </div>
-);
+// fades and lifts its children in once, when they scroll into view
+export function Reveal({ as: Tag = "div", delay = 0, className = "", children, ...rest }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !("IntersectionObserver" in window)) { el?.classList.add("in"); return; }
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { el.classList.add("in"); io.disconnect(); } }, { threshold: 0.15, rootMargin: "0px 0px -8% 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return <Tag ref={ref} className={`ld-rv ${className}`} style={{ transitionDelay: `${delay}ms` }} {...rest}>{children}</Tag>;
+}
+
+export function CtaBlock({ user, title, text }) {
+  return (
+    <Reveal className="ld-cta-card">
+      <h2>{title}</h2>
+      <p>{text}</p>
+      <div className="ld-cta-row">
+        <Link href={user ? "/dashboard" : "/signup"} className="ld-btn ld-btn-w">{user ? "Open dashboard" : "Get started free"}<span className="ld-arrow"><ArrowUpRight size={16} /></span></Link>
+        {!user && <Link href="/login" className="ld-btn ld-btn-ghost">Log in</Link>}
+      </div>
+      <ul className="ld-cta-chips">{["Free to start", "English and हिन्दी", "No diagnoses, ever"].map((c) => <li key={c}><Check size={15} />{c}</li>)}</ul>
+    </Reveal>
+  );
+}

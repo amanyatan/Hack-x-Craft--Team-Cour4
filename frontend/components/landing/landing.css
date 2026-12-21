@@ -375,3 +375,43 @@ html.lenis, html.lenis body { height: auto; }
   .ld-cmp-row { grid-template-columns: 1.4fr .7fr 1fr; padding: .9rem 1rem; gap: .5rem; font-size: .84rem; }
   .ld-cmp-no svg { display: none; }
 }
+
+/* scroll reveal */
+.ld-rv { opacity: 0; transform: translateY(26px); transition: opacity .7s cubic-bezier(.22, 1, .36, 1), transform .7s cubic-bezier(.22, 1, .36, 1); }
+.ld-rv.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .ld-rv { opacity: 1; transform: none; transition: none; } .ld-nd-beam { animation: none !important; } }
+.ld-center { text-align: center; }
+/* comparison table */
+.ld-cmp-row { grid-template-columns: .9fr 1.5fr 1.2fr; }
+.ld-cmp-k { font-weight: 700; }
+.ld-cmp-us { gap: .6rem; font-weight: 600; color: var(--ld-g2); }
+.ld-cmp-row:not(.ld-cmp-head) .ld-cmp-us svg { flex: none; }
+.ld-cmp-no { color: #c0332b; font-weight: 500; }
+.ld-cmp-no svg { flex: none; width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: #fdeceb; color: #d23b32; }
+.ld-cmp-head .ld-cmp-us { color: var(--ld-g1); }
+.ld-cmp-head > span:nth-child(3) { color: #c0332b; }
+@media (max-width: 600px) { .ld-cmp-row { grid-template-columns: 1fr; gap: .45rem; } .ld-cmp-head { display: none; } .ld-cmp-no svg { display: block; } }
+/* node map */
+.ld-nodes { position: relative; aspect-ratio: 1000 / 440; max-height: 440px; width: 100%; margin: 0 auto 2.2rem; border-radius: 32px; background: var(--ld-card); border: 1px solid var(--ld-line); box-shadow: var(--ld-shadow); overflow: hidden; }
+.ld-nodes svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ld-nd-line { fill: none; stroke: #d8e2db; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.ld-nd-beam { fill: none; stroke: var(--ld-g1); stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 14 86; stroke-dashoffset: 14; filter: drop-shadow(0 0 4px rgb(58 168 111 / .8)); animation: ld-beam 3.2s linear infinite; }
+@keyframes ld-beam { to { stroke-dashoffset: -100; } }
+.ld-nd { position: absolute; translate: -50% -50%; display: grid; justify-items: center; gap: .4rem; text-align: center; color: var(--ld-g2); animation: ld-nd-float 5s ease-in-out infinite; }
+.ld-nd > svg { position: static; width: 56px; height: 56px; padding: 15px; border-radius: 50%; background: #fff; box-shadow: var(--ld-shadow); border: 1px solid var(--ld-line); }
+.ld-nd b { font-size: .78rem; font-weight: 600; color: var(--ld-mut); white-space: nowrap; }
+.ld-nd-hub { animation: none; }
+.ld-nd-hub img { width: 76px; height: 76px; padding: 14px; border-radius: 26px; background: #fff; box-shadow: 0 0 0 8px var(--ld-soft), var(--ld-shadow); }
+.ld-nd-hub b { color: var(--ld-g3); font-size: .9rem; margin-top: .4rem; }
+@keyframes ld-nd-float { 50% { transform: translateY(-5px); } }
+@media (max-width: 600px) { .ld-nodes { aspect-ratio: 1000 / 700; } .ld-nd > svg { width: 42px; height: 42px; padding: 11px; } .ld-nd b { font-size: .62rem; } .ld-nd-hub img { width: 56px; height: 56px; padding: 10px; } }
+/* call to action card */
+.ld-cta-card { position: relative; overflow: hidden; display: grid; justify-items: center; gap: 1.1rem; text-align: center; padding: clamp(3rem, 7vw, 5.5rem) 1.25rem; border-radius: clamp(28px, 4vw, 52px); color: #f3faf5; background: radial-gradient(600px 300px at 15% 0, rgb(58 168 111 / .45), transparent 70%), radial-gradient(500px 300px at 90% 100%, rgb(58 168 111 / .3), transparent 70%), linear-gradient(160deg, var(--ld-g2), var(--ld-g3)); }
+.ld-cta-card h2 { font-size: clamp(2rem, 5vw, 3.6rem); text-wrap: balance; }
+.ld-cta-card p { color: rgb(243 250 245 / .78); max-width: 34rem; font-size: clamp(1rem, 1.4vw, 1.18rem); }
+.ld-cta-card .ld-cta-row { justify-content: center; margin-top: .5rem; }
+.ld-root .ld-btn-ghost { padding: 0 1.6rem; color: #fff; background: transparent; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .55); }
+.ld-btn-ghost:hover { background: rgb(255 255 255 / .12); }
+.ld-cta-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem 1.4rem; margin-top: .5rem; font-size: .88rem; color: rgb(243 250 245 / .8); }
+.ld-cta-chips li { display: inline-flex; align-items: center; gap: .4rem; }
+.ld-cta-chips svg { color: #7fd6a4; }
