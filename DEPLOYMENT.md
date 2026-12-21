@@ -50,6 +50,10 @@ Why it is split this way:
 4. Render checks `GET /api/health` before sending traffic.
 5. `app.set("trust proxy", 1)` is on, so the rate limits count each visitor by their own address instead of Render's proxy.
 
+### If the Render build fails with "package.json not found" or "npm ci needs a package-lock.json"
+
+Render is building from the repository root instead of `backend/`. Either set **Root Directory** to `backend` (Build Command `npm ci`, Start Command `node server.js`), or leave it empty: the repository root has a small `package.json` and `server.js` that build and start the backend (Build Command `npm run build`, Start Command `npm start`). Both work.
+
 ## Settings
 
 Vercel (Project > Settings > Environment Variables):

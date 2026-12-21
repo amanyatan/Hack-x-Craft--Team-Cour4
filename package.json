@@ -1,0 +1,13 @@
+{
+  "name": "nurocare",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Root entry so the API also deploys when the host builds from the repository root (the website is deployed from frontend/ on Vercel).",
+  "scripts": {
+    "build": "npm ci --prefix backend",
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20.9"
+  }
+}
