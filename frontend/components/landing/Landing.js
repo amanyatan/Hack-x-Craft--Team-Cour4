@@ -127,7 +127,8 @@ export default function Landing() {
       // the hero stays put while the iris text slides over it, and darkens as it is covered
       gsap.to(".ld-hero-shade", { opacity: 0.55, ease: "none", scrollTrigger: st(".ld-ir", { start: "top bottom", end: "top top", scrub: true }) });
       DOCK.forEach(([id]) => {
-        const sec = document.getElementById(id);
+        // "how" is a 1px anchor inside the iris section, so the whole iris section stands in for it
+        const sec = id === "how" ? el.querySelector(".ld-ir") : document.getElementById(id);
         if (!sec) return;
         ScrollTrigger.create({
           trigger: sec, start: "top 55%", end: "bottom 55%",
