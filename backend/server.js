@@ -17,6 +17,8 @@ const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 const ADMINS = (process.env.ADMIN_EMAILS || "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
 
 const app = express();
+// behind Render's proxy: trust the first hop so rate limits count each visitor by their own IP, not the proxy's
+app.set("trust proxy", 1);
 app.use(helmet());
 app.use(cors({ origin: (process.env.FRONTEND_URL || "http://localhost:3000").split(",") }));
 // the report upload route takes a photo/PDF as base64, so it gets its own larger body limit
