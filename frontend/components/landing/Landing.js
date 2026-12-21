@@ -6,8 +6,7 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import {
-  ArrowRight, ArrowUpRight, Check, ClipboardList, FileText, IndianRupee, LayoutGrid, MapPin, Menu, MessageSquare, Scale,
-  LogIn, ShieldCheck, Siren, Sparkles, Stethoscope, X,
+  ArrowRight, ArrowUpRight, Check, ClipboardList, FileText, IndianRupee, LayoutGrid, MapPin, Menu, MessageSquare, Scale, LogIn, ShieldCheck, Siren, Sparkles, Stethoscope, X, Mic, PhoneCall, Phone, PhoneOff, Clock, Languages
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import Loader from "./Loader";
@@ -17,7 +16,7 @@ import "./landing.css";
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
 
 const NAV = [["/", "Home"], ["/why-we-are-better", "Why we are better"], ["/about", "About"]];
-const DOCK = [["top", "Overview", Sparkles], ["how", "How it works", Stethoscope], ["features", "Features", LayoutGrid], ["cost", "Cost", IndianRupee], ["safety", "Safety", ShieldCheck]];
+const DOCK = [["top", "Overview", Sparkles], ["how", "How it works", Stethoscope], ["features", "Features", LayoutGrid], ["voice", "Voice", Mic], ["cost", "Cost", IndianRupee], ["safety", "Safety", ShieldCheck]];
 
 const STEPS = [
   ["01", "Tell us what is wrong", "Chat in English or Hindi. The assistant maps symptoms to a specialty and flags emergencies instantly.", "/landing/doctor-phone.jpg", ["English + हिन्दी", "Emergency alerts"]],
@@ -292,16 +291,58 @@ export default function Landing() {
           </div>
         </section>
 
+        {/* ---------- voice + reminder calls ---------- */}
+        <section className="ld-sec" id="voice">
+          <div className="ld-wrap">
+            <div className="ld-head" data-rv>
+              <h2 className="ld-h2">Talk to it. Let it call you.</h2>
+              <p className="ld-lead">A voice assistant that speaks your language, and phone calls that remind you about your medicines.</p>
+            </div>
+            <div className="ld-vx" data-rvs>
+              <article className="ld-vcard">
+                <div className="ld-vis">
+                  <div className="ld-call">
+                    <div className="ld-call-top"><img src="/logo.svg" alt="" width={34} height={34} /><div><b>Asha &middot; NuroCare</b><span><i />On call &middot; 00:42</span></div><Mic size={18} /></div>
+                    <div className="ld-wave" aria-hidden>{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ animationDelay: `${(i % 9) * 0.11}s` }} />)}</div>
+                    <span className="ld-say u">मेरे पिताजी को सुबह से सीने में दर्द है</span>
+                    <span className="ld-say a">यह गंभीर हो सकता है। अभी 108 पर कॉल करें, फिर हृदय रोग विशेषज्ञ को दिखाइए।</span>
+                  </div>
+                </div>
+                <h3>Voice-to-voice assistant</h3>
+                <p>Just speak. Asha listens and answers out loud in Hindi, English and other Indian languages, finds nearby clinics and flags emergencies at once.</p>
+              </article>
+              <article className="ld-vcard ld-vcard-g">
+                <div className="ld-vis">
+                  <div className="ld-ringcard">
+                    <div className="ld-avatar"><span /><span /><img src="/logo.svg" alt="" width={56} height={56} /></div>
+                    <b>Asha &middot; NuroCare</b>
+                    <span className="ld-ring-sub">Incoming call &middot; Medicine reminder</span>
+                    <div className="ld-ring-btns"><span className="no"><PhoneOff size={20} /></span><span className="yes"><Phone size={20} /></span></div>
+                  </div>
+                  <ul className="ld-sched">
+                    <li className="done"><Clock size={15} />8:00 AM<em>Morning tablets &middot; called</em></li>
+                    <li className="done"><Clock size={15} />2:00 PM<em>After lunch &middot; called</em></li>
+                    <li><Clock size={15} />9:00 PM<em>Night tablets &middot; next call</em></li>
+                  </ul>
+                </div>
+                <h3>Scheduled medicine reminder calls</h3>
+                <p>Set your times once. Asha phones you on schedule, in your language, and tells you it is time for the medicines already on your list. No app to open.</p>
+              </article>
+            </div>
+          </div>
+        </section>
+
         {/* ---------- cost ---------- */}
         <section className="ld-sec ld-sec-alt" id="cost">
           <div className="ld-wrap ld-cost">
-            <div className="ld-cost-copy" data-rv>
+            <div className="ld-cost-copy">
               <h2 className="ld-h2">See the likely cost before you step in.</h2>
               <p className="ld-lead">Price is the hardest thing to see in a Tier 2 or Tier 3 city. NuroCare turns it into a range you can plan around.</p>
               <ul className="ld-checks">
                 <li><Check size={16} />Itemised by consultation, tests, procedure and room</li>
                 <li><Check size={16} />A confidence level and a data source on every estimate</li>
                 <li><Check size={16} />Likely extra expenses called out, not hidden</li>
+                <li><Check size={16} />Government, private and corporate hospitals side by side</li>
               </ul>
               <Link href={cta[0]} className="ld-btn">Try the estimator<span className="ld-arrow"><ArrowUpRight size={16} /></span></Link>
             </div>
@@ -316,6 +357,8 @@ export default function Landing() {
                   </div>
                 ))}
                 <div className="ld-est-total"><span>Likely total</span><b>₹1,000 – ₹2,200</b></div>
+                <div className="ld-est-meta"><span><ShieldCheck size={14} />Confidence <b>High</b></span><span>Source <b>NuroCare demo data</b></span></div>
+                <div className="ld-est-types">{[["Government", "₹300 – ₹800"], ["Private", "₹1,000 – ₹2,200"], ["Corporate", "₹2,000 – ₹4,000"]].map(([t, v], i) => <span key={t} className={i === 1 ? "on" : ""}>{t}<b>{v}</b></span>)}</div>
                 <small>Illustrative example. Real estimates show their data source and confidence.</small>
               </div>
             </div>
